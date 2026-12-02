@@ -101,6 +101,10 @@ function zoomOrientation() {
     : "landscape";
 }
 
+function defaultZoom() {
+  return isMobileZoomMode() ? DEFAULT_MOBILE_ZOOMS[zoomOrientation()] : 1;
+}
+
 function validZoom(value, fallback) {
   return Number.isFinite(value)
     ? Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, value))
@@ -292,6 +296,8 @@ const el = {
   zoomIn: document.getElementById("zoom-in"),
   zoomOut: document.getElementById("zoom-out"),
   zoomLabel: document.getElementById("zoom-label"),
+  zoomValue: document.getElementById("zoom-value"),
+  zoomStatus: document.getElementById("zoom-status"),
   textInput: document.getElementById("text-input"),
 };
 
@@ -591,7 +597,8 @@ function fitPlate() {
 }
 
 // Change the mobile zoom and re-fit. The − button can't go below the natural
-// fit (1×); the + button grows the dots up to ZOOM_MAX.
+// fit (1×); the + button grows the dots up to ZOOM_MAX. The % label doubles as
+// a reset button once the zoom differs from the orientation's default.
 function setZoom(z, remember = true) {
   state.zoom = validZoom(z, state.zoom);
   if (remember && isMobileZoomMode()) {
@@ -599,8 +606,22 @@ function setZoom(z, remember = true) {
     save();
   }
   fitPlate();
-  if (el.zoomLabel)
-    el.zoomLabel.textContent = Math.round(state.zoom * 100) + "%";
+  const pct = Math.round(state.zoom * 100) + "%";
+  const targetPct = Math.round(defaultZoom() * 100) + "%";
+  const offDefault = Math.abs(state.zoom - defaultZoom()) > 1e-9;
+  if (el.zoomValue) el.zoomValue.textContent = pct;
+  if (el.zoomLabel) {
+    el.zoomLabel.classList.toggle("is-off", offDefault);
+    el.zoomLabel.setAttribute("aria-disabled", String(!offDefault));
+    el.zoomLabel.setAttribute(
+      "aria-label",
+      offDefault
+        ? `Zoom ${pct}. Reset zoom to ${targetPct}`
+        : `Zoom ${pct}, default`
+    );
+    el.zoomLabel.title = offDefault ? `Reset zoom to ${targetPct}` : "";
+  }
+  if (remember && el.zoomStatus) el.zoomStatus.textContent = `Zoom ${pct}`;
   if (el.zoomOut) el.zoomOut.disabled = state.zoom <= ZOOM_MIN + 1e-9;
   if (el.zoomIn) el.zoomIn.disabled = state.zoom >= ZOOM_MAX - 1e-9;
 }
@@ -1083,6 +1104,9 @@ function init() {
   el.redo.addEventListener("click", redo);
   el.zoomIn.addEventListener("click", () => setZoom(state.zoom + ZOOM_STEP));
   el.zoomOut.addEventListener("click", () => setZoom(state.zoom - ZOOM_STEP));
+  el.zoomLabel.addEventListener("click", () => {
+    if (el.zoomLabel.classList.contains("is-off")) setZoom(defaultZoom());
+  });
   setZoom(state.zoom, false); // initialize label + button disabled states
 
   // Write-a-word tool (main screen): apply live, debounced as the user types.
