@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { press, cell, openApp } = require("./helpers");
+const { press, cell, openApp, stubConfirm } = require("./helpers");
 
 test("loads without console errors or failed requests", async ({ page }) => {
   const problems = [];
@@ -83,6 +83,21 @@ test("undo and redo restore dots", async ({ page }, testInfo) => {
   await press(redo, testInfo);
   await expect(spot).toHaveClass(/\bfilled\b/);
   await expect(redo).toBeDisabled();
+});
+
+test("Reset clears all dots after confirming", async ({ page }, testInfo) => {
+  await openApp(page);
+  const spot = cell(page, 1, 1);
+  await press(spot, testInfo);
+
+  await stubConfirm(page, false);
+  await press(page.locator("#clear-all"), testInfo);
+  await expect(spot).toHaveClass(/\bfilled\b/);
+
+  await stubConfirm(page, true);
+  await press(page.locator("#clear-all"), testInfo);
+  await expect(page.locator(".nameplate-cell.filled")).toHaveCount(0);
+  expect(await page.evaluate(() => window.confirmCalls)).toBe(1);
 });
 
 test("shape buttons draw dots", async ({ page }, testInfo) => {

@@ -5,6 +5,8 @@ const {
   isMobile,
   orientationDefaultZoom,
   openApp,
+  cell,
+  stubConfirm,
 } = require("./helpers");
 
 test.describe("desktop", () => {
@@ -179,5 +181,72 @@ test.describe("zoom reset hint", () => {
     await page.locator("#zoom-in").tap();
     await expect(label).toHaveClass(/\bis-off\b/);
     await expect(hint).toBeHidden();
+  });
+
+  test("Reset re-arms the hint and restores the default zoom", async ({ page }, testInfo) => {
+    await openApp(page);
+    const hint = page.locator("#zoom-hint");
+    const value = page.locator("#zoom-value");
+    const zoomIn = page.locator("#zoom-in");
+    const reset = page.locator("#clear-all");
+    const readHintKey = () =>
+      page.evaluate((key) => localStorage.getItem(key), ZOOM_HINT_KEY);
+
+    await cell(page, 0, 0).tap();
+    await zoomIn.tap();
+    await expect(hint).toBeVisible();
+    expect(await readHintKey()).toBe("1");
+
+    await stubConfirm(page, true);
+    await reset.tap();
+    await expect(page.locator(".nameplate-cell.filled")).toHaveCount(0);
+    await expect(value).toHaveText(orientationDefaultZoom(testInfo));
+    await expect(hint).toBeHidden();
+    expect(await readHintKey()).toBeNull();
+
+    await zoomIn.tap();
+    await expect(hint).toBeVisible();
+  });
+
+  test("canceling Reset keeps the zoom and hint state", async ({ page }, testInfo) => {
+    await openApp(page);
+    const value = page.locator("#zoom-value");
+    const expected = `${parseInt(orientationDefaultZoom(testInfo), 10) + 25}%`;
+
+    await cell(page, 0, 0).tap();
+    await page.locator("#zoom-in").tap();
+    await expect(value).toHaveText(expected);
+
+    await stubConfirm(page, false);
+    await page.locator("#clear-all").tap();
+    expect(await page.evaluate(() => window.confirmCalls)).toBe(1);
+    await expect(cell(page, 0, 0)).toHaveClass(/\bfilled\b/);
+    await expect(value).toHaveText(expected);
+    expect(
+      await page.evaluate((key) => localStorage.getItem(key), ZOOM_HINT_KEY)
+    ).toBe("1");
+  });
+
+  test("Reset on an empty plate re-arms the hint without asking", async ({ page }, testInfo) => {
+    await openApp(page);
+    const hint = page.locator("#zoom-hint");
+    const zoomIn = page.locator("#zoom-in");
+
+    await zoomIn.tap();
+    await expect(hint).toBeVisible();
+
+    await stubConfirm(page, false);
+    await page.locator("#clear-all").tap();
+    expect(await page.evaluate(() => window.confirmCalls)).toBe(0);
+    await expect(page.locator("#zoom-value")).toHaveText(
+      orientationDefaultZoom(testInfo)
+    );
+    await expect(hint).toBeHidden();
+    expect(
+      await page.evaluate((key) => localStorage.getItem(key), ZOOM_HINT_KEY)
+    ).toBeNull();
+
+    await zoomIn.tap();
+    await expect(hint).toBeVisible();
   });
 });

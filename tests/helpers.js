@@ -21,6 +21,17 @@ function cell(page, row, col) {
   return page.locator(`.nameplate-cell[data-r="${row}"][data-c="${col}"]`);
 }
 
+// Replace window.confirm with a fixed answer and count how often it is asked.
+async function stubConfirm(page, answer) {
+  await page.evaluate((value) => {
+    window.confirmCalls = 0;
+    window.confirm = () => {
+      window.confirmCalls += 1;
+      return value;
+    };
+  }, answer);
+}
+
 async function openApp(page) {
   await page.goto("/");
   await expect(page.locator(".nameplate-cell")).toHaveCount(7 * 52);
@@ -34,4 +45,5 @@ module.exports = {
   press,
   cell,
   openApp,
+  stubConfirm,
 };
