@@ -13,6 +13,13 @@ Then open <http://localhost:8000/>. Alternatively, use the VS Code
 [Live Server](https://marketplace.visualstudio.com/items?itemName=ritwickdey.LiveServer)
 extension or run `npx serve github-pages`.
 
+## Mobile zoom
+
+Use the minus and plus buttons to resize the nameplate. Tap the percentage
+to return to the default zoom for the current orientation. A hint appears
+the first time the zoom changes from its default and is remembered between
+visits when browser storage is available.
+
 ## Legacy example design files
 
 - Example designs live in [`github-pages/inspiration/`](../github-pages/inspiration/)
