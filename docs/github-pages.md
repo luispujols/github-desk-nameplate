@@ -18,7 +18,8 @@ extension or run `npx serve github-pages`.
 The [Playwright](https://playwright.dev/) suite in [`tests/`](../tests/)
 covers the designer on desktop, mobile portrait, and mobile landscape
 viewports: placing dots, undo and redo, mobile zoom and reset, the one-time
-zoom hint, the Reset button, layout fit, and tap target sizes. It needs Node.js 20 or later.
+zoom hint, the Reset button, layout fit, and tap target sizes. It needs
+Node.js 20 or later.
 
 ```sh
 npm install
