@@ -18,7 +18,9 @@ extension or run `npx serve github-pages`.
 Use the minus and plus buttons to resize the nameplate. Tap the percentage
 to return to the default zoom for the current orientation. A hint appears
 the first time the zoom changes from its default and is remembered between
-visits when browser storage is available.
+visits when browser storage is available. The red Reset button also returns
+the zoom to its default and brings the hint back for the next person using a
+shared device.
 
 ## Legacy example design files
 

@@ -654,6 +654,18 @@ function hideZoomHint() {
   el.zoomHint?.classList.remove("show");
 }
 
+function resetZoomHint() {
+  hideZoomHint();
+  zoomHintSeen = false;
+  try {
+    localStorage.removeItem(ZOOM_HINT_KEY);
+  } catch {
+    // Storage blocked: clearing the in-memory flag is enough.
+  }
+  // The tip fires when zoom leaves the default, so start the next user there.
+  setZoom(defaultZoom());
+}
+
 /* --------------------------------------------------------------------- */
 /* Keyboard (desktop)                                                    */
 /* --------------------------------------------------------------------- */
@@ -934,9 +946,14 @@ function redo() {
 /* --------------------------------------------------------------------- */
 /* Wire up                                                               */
 /* --------------------------------------------------------------------- */
+// Reset also re-arms the zoom tip so the next person on a shared tablet sees it.
 function clearAll() {
-  if (!state.grid.some((row) => row.some((value) => value !== null))) return;
+  if (!state.grid.some((row) => row.some((value) => value !== null))) {
+    resetZoomHint();
+    return;
+  }
   if (!confirm("Clear all dots?")) return;
+  resetZoomHint();
   state.grid = Array.from({ length: rows }, () => Array(cols).fill(null));
   state.lastModified = null;
   state.arrowStart = null;
