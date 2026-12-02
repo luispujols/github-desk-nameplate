@@ -278,6 +278,7 @@ const state = {
   textValue: "",
   textSize: "regular", // letter width for the write-a-word tool
   textAlign: "left",
+  drawMode: false,
 };
 
 // DOM references
@@ -287,6 +288,7 @@ const el = {
   grid: null,
   palette: document.getElementById("palette"),
   stage: document.getElementById("stage"),
+  drawMode: document.getElementById("draw-mode"),
   plateTheme: document.getElementById("plate-theme"),
   clearAll: document.getElementById("clear-all"),
   shiftLeft: document.getElementById("shift-left"),
@@ -304,6 +306,14 @@ const el = {
 const cellEls = []; // cellEls[r][c] -> button element
 const undoStack = [];
 const redoStack = [];
+let finishPaintingStroke = () => {};
+
+function setDrawMode(enabled) {
+  finishPaintingStroke();
+  state.drawMode = enabled && isMobileZoomMode();
+  el.drawMode?.setAttribute("aria-pressed", String(state.drawMode));
+  el.stage.classList.toggle("is-draw-mode", state.drawMode);
+}
 
 /* --------------------------------------------------------------------- */
 /* Build UI                                                              */
@@ -325,7 +335,7 @@ function buildGrid() {
   el.plate = rendered.plate;
   el.grid = rendered.grid;
   for (const row of rendered.cells) cellEls.push(row);
-  enableMouseDragPainting();
+  enablePointerPainting();
 }
 
 function buildPalette() {
@@ -442,15 +452,15 @@ function cellsBetween(from, to) {
   return cells;
 }
 
-function enableMouseDragPainting() {
+function enablePointerPainting() {
   let drag = null;
   let suppressClick = false;
 
   function paintDragTo(cell) {
     if (!drag || !cell) return;
     const from = drag.last || drag.start;
-    if (cell.row === from.row && cell.col === from.col) return;
-    drag.didDrag = true;
+    if (cell.row === from.row && cell.col === from.col && !drag.touch) return;
+    if (cell.row !== from.row || cell.col !== from.col) drag.didDrag = true;
     for (const location of cellsBetween(from, cell)) {
       const key = `${location.row}:${location.col}`;
       if (drag.painted.has(key)) continue;
@@ -462,27 +472,35 @@ function enableMouseDragPainting() {
   }
 
   function finishDrag(event) {
-    if (!drag || event.pointerId !== drag.pointerId) return;
-    if (drag.didDrag) {
+    if (!drag || (event && event.pointerId !== drag.pointerId)) return;
+    const finished = drag;
+    drag = null;
+    if (finished.didDrag || finished.touch) {
       suppressClick = true;
-      setTimeout(() => {
-        suppressClick = false;
-      }, 0);
-      if (drag.changed) {
+      if (!finished.touch) {
+        setTimeout(() => {
+          suppressClick = false;
+        }, 0);
+      }
+      if (finished.changed) {
         updateCounts();
         save();
         recordHistory();
       }
     }
-    if (drag.captureTarget.hasPointerCapture(event.pointerId)) {
-      drag.captureTarget.releasePointerCapture(event.pointerId);
+    if (finished.captureTarget.hasPointerCapture(finished.pointerId)) {
+      finished.captureTarget.releasePointerCapture(finished.pointerId);
     }
-    drag = null;
   }
+  finishPaintingStroke = () => finishDrag();
 
   el.grid.addEventListener("pointerdown", (event) => {
+    if (drag) return;
+    suppressClick = false;
+    const touch =
+      event.pointerType === "touch" && state.drawMode && isMobileZoomMode();
     if (
-      event.pointerType !== "mouse" ||
+      (!touch && event.pointerType !== "mouse") ||
       event.button !== 0 ||
       !event.isPrimary
     ) {
@@ -493,6 +511,7 @@ function enableMouseDragPainting() {
     clearHighlight();
     drag = {
       pointerId: event.pointerId,
+      touch,
       captureTarget: event.target,
       start,
       last: null,
@@ -503,27 +522,38 @@ function enableMouseDragPainting() {
       didDrag: false,
     };
     drag.captureTarget.setPointerCapture(event.pointerId);
+    if (touch) {
+      event.preventDefault();
+      paintDragTo(start);
+    }
   });
 
   el.grid.addEventListener("pointermove", (event) => {
     if (!drag || event.pointerId !== drag.pointerId) return;
-    if (!(event.buttons & 1)) {
+    if (!drag.touch && !(event.buttons & 1)) {
       finishDrag(event);
       return;
     }
     paintDragTo(gridCellFromPoint(event.clientX, event.clientY));
-    if (drag?.didDrag) event.preventDefault();
+    if (drag?.touch || drag?.didDrag) event.preventDefault();
   });
 
   el.grid.addEventListener("pointerup", (event) => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    if (drag.touch) event.preventDefault();
     paintDragTo(gridCellFromPoint(event.clientX, event.clientY));
     finishDrag(event);
   });
   el.grid.addEventListener("pointercancel", finishDrag);
+  el.grid.addEventListener("lostpointercapture", finishDrag);
   el.grid.addEventListener(
     "click",
     (event) => {
-      if (!suppressClick || event.detail === 0) return;
+      if (
+        event.detail === 0 ||
+        (!suppressClick && !drag?.touch &&
+          !(state.drawMode && event.pointerType === "touch"))
+      ) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       suppressClick = false;
@@ -1088,6 +1118,8 @@ function init() {
   updateCounts();
   setActive(state.active);
   recordHistory();
+  setDrawMode(false);
+  el.drawMode?.addEventListener("click", () => setDrawMode(!state.drawMode));
 
   el.plateTheme.addEventListener("click", () => {
     const whitePlate = luminance(state.plateColor) < 0.3;
@@ -1139,10 +1171,12 @@ function init() {
   document.addEventListener("keydown", onKeyDown);
   let mobileZoomMode = isMobileZoomMode();
   let mobileZoomOrientation = zoomOrientation();
-  window.addEventListener("resize", () => {
+  function syncMobileLayout() {
+    finishPaintingStroke();
     const nextMobileZoomMode = isMobileZoomMode();
     const nextZoomOrientation = zoomOrientation();
     if (!nextMobileZoomMode) {
+      setDrawMode(false);
       if (mobileZoomMode) setZoom(1, false);
     } else if (
       !mobileZoomMode ||
@@ -1153,7 +1187,10 @@ function init() {
     scheduleLayoutFit();
     mobileZoomMode = nextMobileZoomMode;
     mobileZoomOrientation = nextZoomOrientation;
-  });
+  }
+  window.addEventListener("resize", syncMobileLayout);
+  window.addEventListener("orientationchange", syncMobileLayout);
+  window.matchMedia(MOBILE_ZOOM_QUERY).addEventListener("change", syncMobileLayout);
 
   // Any click deactivates the arrow-navigation highlight.
   document.addEventListener("click", clearHighlight);
