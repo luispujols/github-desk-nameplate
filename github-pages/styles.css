@@ -75,8 +75,8 @@ main {
   font: inherit;
   font-weight: 700;
   line-height: 1;
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   border-radius: 8px;
   border: 1px solid var(--border);
   background: var(--panel);
@@ -89,13 +89,74 @@ main {
   cursor: default;
 }
 
+/* Fixed width so the − and + buttons don't move when the reset icon appears. */
 .zoom-label {
-  min-width: 3.5ch;
-  text-align: center;
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 88px;
+  height: 44px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 22px;
+  background: none;
   color: var(--muted);
   font-size: 0.85rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  cursor: default;
+}
+
+.zoom-reset-icon {
+  display: none;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.zoom-label.is-off {
+  border-color: rgba(9, 105, 218, 0.35);
+  background: rgba(9, 105, 218, 0.08);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.zoom-label.is-off .zoom-reset-icon {
+  display: block;
+}
+
+.zoom-label.is-off:active {
+  background: rgba(9, 105, 218, 0.16);
+}
+
+@media (hover: hover) {
+  .zoom-label.is-off:hover {
+    background: rgba(9, 105, 218, 0.12);
+  }
+}
+
+.zoom-btn:focus-visible,
+.zoom-label:focus-visible {
+  outline: 3px solid rgba(9, 105, 218, 0.2);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* Write-a-word tool (main screen) --------------------------------------- */
