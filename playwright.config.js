@@ -37,6 +37,6 @@ module.exports = defineConfig({
     command: `node tests/static-server.js`,
     env: { PORT: String(PORT) },
     url: `http://127.0.0.1:${PORT}/`,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
   },
 });

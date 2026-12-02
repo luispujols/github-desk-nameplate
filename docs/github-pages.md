@@ -27,7 +27,8 @@ npx playwright install chromium
 npm test
 ```
 
-Playwright starts a local server for `github-pages/` on port 4173. Use
+Playwright starts a local server for `github-pages/` on port 4173. The run
+fails if port 4173 is in use, so it never tests another checkout. Use
 `npm run test:ui` to debug tests interactively. The
 [Playwright tests workflow](../.github/workflows/playwright.yml) runs the
 suite on every pull request.
