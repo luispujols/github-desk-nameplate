@@ -37,6 +37,31 @@ test("layout fits the viewport", async ({ page }, testInfo) => {
   }
 });
 
+test("plate shadow stays clear of the color swatches", async ({ page }, testInfo) => {
+  await openApp(page);
+  const zoomIn = page.locator("#zoom-in");
+  if (await zoomIn.isVisible()) {
+    // Max zoom gives the largest cells, which used to give the largest shadow.
+    while (await zoomIn.isEnabled()) await press(zoomIn, testInfo);
+  }
+  // Compare the rendered swatch row with and without the plate shadow. Any
+  // pixel difference means the shadow, including its blur tail, reaches it.
+  const clip = await page.evaluate(() => {
+    const tops = [...document.querySelectorAll(".swatch")].map(
+      (s) => s.getBoundingClientRect().top
+    );
+    const top = Math.floor(Math.min(...tops));
+    return { x: 0, y: top, width: window.innerWidth, height: 24 };
+  });
+  const shot = () => page.screenshot({ clip, animations: "disabled" });
+  const withShadow = await shot();
+  await page.locator("#stage .nameplate").evaluate((plate) => {
+    plate.style.boxShadow = "none";
+  });
+  const withoutShadow = await shot();
+  expect(withShadow.equals(withoutShadow)).toBe(true);
+});
+
 test("tapping a grid spot places and removes a dot", async ({ page }, testInfo) => {
   await openApp(page);
   const spot = cell(page, 3, 10);

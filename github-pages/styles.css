@@ -621,8 +621,8 @@ main {
   /* Hide the horizontal scrollbar while keeping scroll/pan on narrow screens. */
   scrollbar-width: none;
   -ms-overflow-style: none;
-  /* Vertical room for the plate's drop shadow (offset 12 + blur 30 ≈ 42px
-     below); horizontal kept small so the plate can use nearly the full width. */
+  /* The toolbar's negative top margin pulls the swatches up into this bottom
+     padding; horizontal kept small so the plate can use nearly the full width. */
   padding: 22px 12px 48px;
 }
 
@@ -768,11 +768,12 @@ main {
     var(--nameplate-plate-color);
   padding: var(--nameplate-pad);
   border-radius: var(--nameplate-radius);
+  /* Fixed px, not scaled with zoom. The swatch row sits as little as 6px
+     below the plate, and a blur renders out to about 1.5x its radius, so
+     each layer's offset + 1.5 * blur + spread must stay under 6px. */
   box-shadow:
-    0 calc(var(--nameplate-cell) * 0.6)
-      calc(var(--nameplate-cell) * 1.5) rgba(0, 0, 0, 0.38),
-    0 calc(var(--nameplate-cell) * 0.1)
-      calc(var(--nameplate-cell) * 0.3) rgba(0, 0, 0, 0.25),
+    0 1px 2px rgba(0, 0, 0, 0.45),
+    0 2px 3px -1px rgba(0, 0, 0, 0.3),
     inset 0 var(--nameplate-line) 0 rgba(255, 255, 255, 0.08);
 }
 
