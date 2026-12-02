@@ -117,10 +117,9 @@ test("dots persist across reloads", async ({ page }, testInfo) => {
 
 test("buttons are large enough to tap", async ({ page }) => {
   await openApp(page);
-  // Primary actions must meet the 44px touch target guideline. The compact
-  // color swatches and text size and alignment toggles (about 43px and 36px
-  // today) are allowed a slightly smaller floor.
-  const primary = [
+  // Every control must meet the 44px touch target guideline. Bounding boxes
+  // include CSS transforms, so this checks the real hit area.
+  const selectors = [
     "#plate-theme",
     "#clear-all",
     "#shift-left",
@@ -128,32 +127,31 @@ test("buttons are large enough to tap", async ({ page }) => {
     "#undo",
     "#redo",
     ".shape-btn",
+    ".swatch",
+    ".size-btn",
+    ".align-btn",
     "#zoom-out",
     "#zoom-label",
     "#zoom-in",
   ];
-  const compact = [".swatch", ".size-btn", ".align-btn"];
 
-  const measure = (selectors) =>
-    page.evaluate((list) => {
-      const results = [];
-      for (const selector of list) {
-        for (const node of document.querySelectorAll(selector)) {
-          const rect = node.getBoundingClientRect();
-          if (!rect.width || !rect.height) continue;
-          results.push({
-            name: node.id || node.getAttribute("aria-label") || selector,
-            size: Math.min(rect.width, rect.height),
-          });
-        }
+  const sizes = await page.evaluate((list) => {
+    const results = [];
+    for (const selector of list) {
+      for (const node of document.querySelectorAll(selector)) {
+        const rect = node.getBoundingClientRect();
+        if (!rect.width || !rect.height) continue;
+        results.push({
+          name: node.id || node.getAttribute("aria-label") || selector,
+          size: Math.min(rect.width, rect.height),
+        });
       }
-      return results;
-    }, selectors);
+    }
+    return results;
+  }, selectors);
 
-  for (const { name, size } of await measure(primary)) {
+  expect(sizes.length).toBeGreaterThan(0);
+  for (const { name, size } of sizes) {
     expect(size, `${name} is ${size}px`).toBeGreaterThanOrEqual(44);
-  }
-  for (const { name, size } of await measure(compact)) {
-    expect(size, `${name} is ${size}px`).toBeGreaterThanOrEqual(36);
   }
 });
