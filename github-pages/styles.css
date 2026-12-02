@@ -280,7 +280,7 @@ main {
   background: transparent;
   color: var(--muted);
   cursor: pointer;
-  min-height: 36px;
+  min-height: 44px;
 }
 
 .size-btn + .size-btn,
@@ -300,7 +300,7 @@ main {
 }
 
 .align-btn {
-  width: 40px;
+  width: 44px;
   padding: 7px 10px;
   display: inline-flex;
   align-items: center;
@@ -641,6 +641,13 @@ main {
     display: flex;
     align-items: center;
     gap: 10px;
+  }
+
+  /* Keep unselected swatches at full size so each tap target stays 44px;
+     opacity and saturation still make them recede. */
+  .swatch:not([aria-pressed="true"]),
+  .swatch:not([aria-pressed="true"]):hover {
+    transform: none;
   }
 }
 
