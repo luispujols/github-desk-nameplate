@@ -1,0 +1,13 @@
+{
+  "name": "github-desk-nameplate",
+  "private": true,
+  "description": "Regression tests for the nameplate designer in github-pages/.",
+  "scripts": {
+    "serve": "node tests/static-server.js",
+    "test": "playwright test",
+    "test:ui": "playwright test --ui"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1"
+  }
+}

@@ -13,6 +13,24 @@ Then open <http://localhost:8000/>. Alternatively, use the VS Code
 [Live Server](https://marketplace.visualstudio.com/items?itemName=ritwickdey.LiveServer)
 extension or run `npx serve github-pages`.
 
+## Run the regression tests
+
+The [Playwright](https://playwright.dev/) suite in [`tests/`](../tests/)
+covers the designer on desktop, mobile portrait, and mobile landscape
+viewports: placing dots, undo and redo, mobile zoom and reset, the one-time
+zoom hint, layout fit, and tap target sizes. It needs Node.js 20 or later.
+
+```sh
+npm install
+npx playwright install chromium
+npm test
+```
+
+Playwright starts a local server for `github-pages/` on port 4173. Use
+`npm run test:ui` to debug tests interactively. The
+[Playwright tests workflow](../.github/workflows/playwright.yml) runs the
+suite on every pull request.
+
 ## Mobile zoom
 
 Use the minus and plus buttons to resize the nameplate. Tap the percentage
