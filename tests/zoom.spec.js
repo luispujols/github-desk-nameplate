@@ -68,6 +68,8 @@ test.describe("mobile zoom", () => {
     await openApp(page);
     const label = page.locator("#zoom-label");
     const defaultZoom = orientationDefaultZoom(testInfo);
+    const firstCell = page.locator(".nameplate-cell").first();
+    const defaultWidth = (await firstCell.boundingBox()).width;
 
     // Tapping while already at the default does nothing. force skips the
     // aria-disabled actionability check so the tap still happens.
@@ -86,6 +88,9 @@ test.describe("mobile zoom", () => {
     await label.tap();
     await expect(page.locator("#zoom-value")).toHaveText(defaultZoom);
     await expect(label).not.toHaveClass(/\bis-off\b/);
+    await expect
+      .poll(async () => (await firstCell.boundingBox()).width)
+      .toBeCloseTo(defaultWidth, 1);
   });
 
   test("zoom is remembered across reloads", async ({ page }, testInfo) => {
@@ -142,6 +147,8 @@ test.describe("zoom reset hint", () => {
   test("hides on its own after 2.5 seconds", async ({ page }) => {
     await page.clock.install();
     await openApp(page);
+    // Freeze time so a slow runner cannot use up the hint's timeout.
+    await page.clock.pauseAt(new Date(Date.now() + 60_000));
     const hint = page.locator("#zoom-hint");
 
     await page.locator("#zoom-in").tap();

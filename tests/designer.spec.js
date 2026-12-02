@@ -103,7 +103,8 @@ test("dots persist across reloads", async ({ page }, testInfo) => {
 test("buttons are large enough to tap", async ({ page }) => {
   await openApp(page);
   // Primary actions must meet the 44px touch target guideline. The compact
-  // text size and alignment toggles are allowed a slightly smaller floor.
+  // color swatches and text size and alignment toggles (about 43px and 36px
+  // today) are allowed a slightly smaller floor.
   const primary = [
     "#plate-theme",
     "#clear-all",
