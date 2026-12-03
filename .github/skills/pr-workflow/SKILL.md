@@ -100,9 +100,12 @@ change the helper, draw callout badges and legend badges with its one
 
 Before upload, open both final images at about 600px wide. Check that every
 number badge has a filled red or blue background with a white number. Check
-that boxes, numbers, and notes are readable. Fix any failure, regenerate the
-image, and check it again. Upload the generated images as pull request
-attachments rather than committing them.
+that boxes, numbers, and notes are readable. Also inspect both images at the
+width they will appear in the pull request's two-column preview, about 250px
+for an 820px image. Confirm the notes and badges remain readable there. If
+they do not, revise the annotation layout or shorten the notes, regenerate
+both images, and repeat both size checks. Upload the generated images as pull
+request attachments rather than committing them.
 
 ## Submit for review
 
