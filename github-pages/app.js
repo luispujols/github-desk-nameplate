@@ -285,6 +285,7 @@ const state = {
   textSize: "regular", // letter width for the write-a-word tool
   textAlign: "left",
   drawMode: false,
+  paintBucket: false,
 };
 
 // DOM references
@@ -295,6 +296,7 @@ const el = {
   palette: document.getElementById("palette"),
   stage: document.getElementById("stage"),
   drawMode: document.getElementById("draw-mode"),
+  paintBucket: document.getElementById("paint-bucket"),
   plateTheme: document.getElementById("plate-theme"),
   clearAll: document.getElementById("clear-all"),
   shiftLeft: document.getElementById("shift-left"),
@@ -318,8 +320,18 @@ let finishPaintingStroke = () => {};
 function setDrawMode(enabled) {
   finishPaintingStroke();
   state.drawMode = enabled && isMobileZoomMode();
+  if (state.drawMode) {
+    state.paintBucket = false;
+    el.paintBucket?.setAttribute("aria-pressed", "false");
+  }
   el.drawMode?.setAttribute("aria-pressed", String(state.drawMode));
   el.stage.classList.toggle("is-draw-mode", state.drawMode);
+}
+
+function setPaintBucket(enabled) {
+  setDrawMode(false);
+  state.paintBucket = enabled;
+  el.paintBucket?.setAttribute("aria-pressed", String(enabled));
 }
 
 /* --------------------------------------------------------------------- */
@@ -334,7 +346,7 @@ function buildGrid() {
     logoColor: state.logoColor,
     interactive: true,
     onCellClick(row, column, cell) {
-      toggleCell(row, column, state.active);
+      activateCell(row, column);
       cell.blur();
     },
   });
@@ -409,6 +421,39 @@ function toggleCell(r, c, index) {
   recordHistory();
 }
 
+function activateCell(row, col) {
+  if (state.paintBucket) fillConnectedCells(row, col);
+  else toggleCell(row, col, state.active);
+}
+
+function fillConnectedCells(row, col) {
+  if (state.grid[row][col] === null) return;
+  const pending = [{ row, col }];
+  const visited = new Set([row * cols + col]);
+  let changed = false;
+  while (pending.length) {
+    const cell = pending.pop();
+    changed = setCellValue(cell.row, cell.col, state.active) || changed;
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        const r = cell.row + dr;
+        const c = cell.col + dc;
+        if (r < 0 || r >= rows || c < 0 || c >= cols) continue;
+        const key = r * cols + c;
+        if (visited.has(key) || state.grid[r][c] === null) continue;
+        visited.add(key);
+        pending.push({ row: r, col: c });
+      }
+    }
+  }
+  if (!changed) return;
+  state.lastModified = { row, col };
+  state.arrowStart = null;
+  updateCounts();
+  save();
+  recordHistory();
+}
+
 function setCellValue(r, c, value) {
   if (state.grid[r][c] === value) return false;
   state.grid[r][c] = value;
@@ -462,6 +507,19 @@ function cellsBetween(from, to) {
 function enablePointerPainting() {
   let drag = null;
   let suppressClick = false;
+  let bucketGesture = null;
+
+  function trackBucketGesture(event) {
+    if (!bucketGesture || event.pointerId !== bucketGesture.pointerId) return;
+    if (
+      Math.hypot(
+        event.clientX - bucketGesture.x,
+        event.clientY - bucketGesture.y
+      ) > 10
+    ) {
+      suppressClick = true;
+    }
+  }
 
   function paintDragTo(cell) {
     if (!drag || !cell) return;
@@ -499,11 +557,23 @@ function enablePointerPainting() {
       finished.captureTarget.releasePointerCapture(finished.pointerId);
     }
   }
-  finishPaintingStroke = () => finishDrag();
+  finishPaintingStroke = () => {
+    finishDrag();
+    bucketGesture = null;
+  };
 
   el.grid.addEventListener("pointerdown", (event) => {
     if (drag) return;
     suppressClick = false;
+    if (state.paintBucket) {
+      if (event.button !== 0 || !event.isPrimary) return;
+      bucketGesture = {
+        pointerId: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+      };
+      return;
+    }
     const touch =
       event.pointerType === "touch" && state.drawMode && isMobileZoomMode();
     if (
@@ -536,6 +606,7 @@ function enablePointerPainting() {
   });
 
   el.grid.addEventListener("pointermove", (event) => {
+    trackBucketGesture(event);
     if (!drag || event.pointerId !== drag.pointerId) return;
     if (!drag.touch && !(event.buttons & 1)) {
       finishDrag(event);
@@ -546,12 +617,20 @@ function enablePointerPainting() {
   });
 
   el.grid.addEventListener("pointerup", (event) => {
+    trackBucketGesture(event);
+    if (event.pointerId === bucketGesture?.pointerId) bucketGesture = null;
     if (!drag || event.pointerId !== drag.pointerId) return;
     if (drag.touch) event.preventDefault();
     paintDragTo(gridCellFromPoint(event.clientX, event.clientY));
     finishDrag(event);
   });
-  el.grid.addEventListener("pointercancel", finishDrag);
+  el.grid.addEventListener("pointercancel", (event) => {
+    if (event.pointerId === bucketGesture?.pointerId) {
+      suppressClick = true;
+      bucketGesture = null;
+    }
+    finishDrag(event);
+  });
   el.grid.addEventListener("lostpointercapture", finishDrag);
   el.grid.addEventListener(
     "click",
@@ -781,13 +860,13 @@ function onKeyDown(e) {
     return;
   }
 
-  // Space / Enter apply or unapply the active color on the highlighted cell.
+  // Space / Enter activate the highlighted cell in the current paint mode.
   if (e.key === " " || e.key === "Enter") {
     if (e.target.tagName === "BUTTON") return; // let real buttons activate
     if (state.highlight) {
       e.preventDefault();
       const { row, col } = state.highlight;
-      toggleCell(row, col, state.active);
+      activateCell(row, col);
     }
     return;
   }
@@ -809,7 +888,7 @@ function onKeyDown(e) {
     e.preventDefault();
     setActive(idx);
     const { row, col } = state.highlight;
-    toggleCell(row, col, idx); // same-color key clears (toggle)
+    activateCell(row, col);
   } else if (idx !== -1) {
     setActive(idx);
   }
@@ -1164,7 +1243,11 @@ function init() {
   setActive(state.active);
   recordHistory();
   setDrawMode(false);
+  setPaintBucket(false);
   el.drawMode?.addEventListener("click", () => setDrawMode(!state.drawMode));
+  el.paintBucket?.addEventListener("click", () =>
+    setPaintBucket(!state.paintBucket)
+  );
 
   el.plateTheme.addEventListener("click", () => {
     const whitePlate = luminance(state.plateColor) < 0.3;
