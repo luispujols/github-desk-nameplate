@@ -105,6 +105,12 @@ function defaultZoom() {
   return isMobileZoomMode() ? DEFAULT_MOBILE_ZOOMS[zoomOrientation()] : 1;
 }
 
+// The first time someone zooms off the default, a short tip points at the
+// reset pill. Stored so it only ever shows once.
+const ZOOM_HINT_KEY = "nameplate-zoom-hint-seen";
+let zoomHintSeen = false;
+let zoomHintTimer = null;
+
 function validZoom(value, fallback) {
   return Number.isFinite(value)
     ? Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, value))
@@ -300,6 +306,7 @@ const el = {
   zoomLabel: document.getElementById("zoom-label"),
   zoomValue: document.getElementById("zoom-value"),
   zoomStatus: document.getElementById("zoom-status"),
+  zoomHint: document.getElementById("zoom-hint"),
   textInput: document.getElementById("text-input"),
 };
 
@@ -640,6 +647,7 @@ function setZoom(z, remember = true) {
   const targetPct = Math.round(defaultZoom() * 100) + "%";
   const offDefault = Math.abs(state.zoom - defaultZoom()) > 1e-9;
   if (el.zoomValue) el.zoomValue.textContent = pct;
+  const wasOff = el.zoomLabel?.classList.contains("is-off");
   if (el.zoomLabel) {
     el.zoomLabel.classList.toggle("is-off", offDefault);
     el.zoomLabel.setAttribute("aria-disabled", String(!offDefault));
@@ -652,8 +660,40 @@ function setZoom(z, remember = true) {
     el.zoomLabel.title = offDefault ? `Reset zoom to ${targetPct}` : "";
   }
   if (remember && el.zoomStatus) el.zoomStatus.textContent = `Zoom ${pct}`;
+  if (remember && offDefault && !wasOff) onZoomLeftDefault();
+  if (!offDefault) hideZoomHint();
   if (el.zoomOut) el.zoomOut.disabled = state.zoom <= ZOOM_MIN + 1e-9;
   if (el.zoomIn) el.zoomIn.disabled = state.zoom >= ZOOM_MAX - 1e-9;
+}
+
+function onZoomLeftDefault() {
+  if (!el.zoomHint || zoomHintSeen) return;
+  zoomHintSeen = true;
+  try {
+    if (localStorage.getItem(ZOOM_HINT_KEY)) return;
+    localStorage.setItem(ZOOM_HINT_KEY, "1");
+  } catch {
+    // Storage blocked: the in-memory flag still limits the tip to one showing.
+  }
+  el.zoomHint.classList.add("show");
+  zoomHintTimer = setTimeout(hideZoomHint, 2500);
+}
+
+function hideZoomHint() {
+  clearTimeout(zoomHintTimer);
+  el.zoomHint?.classList.remove("show");
+}
+
+function resetZoomHint() {
+  hideZoomHint();
+  zoomHintSeen = false;
+  try {
+    localStorage.removeItem(ZOOM_HINT_KEY);
+  } catch {
+    // Storage blocked: clearing the in-memory flag is enough.
+  }
+  // The tip fires when zoom leaves the default, so start the next user there.
+  setZoom(defaultZoom());
 }
 
 /* --------------------------------------------------------------------- */
@@ -936,9 +976,14 @@ function redo() {
 /* --------------------------------------------------------------------- */
 /* Wire up                                                               */
 /* --------------------------------------------------------------------- */
+// Reset also re-arms the zoom tip so the next person on a shared tablet sees it.
 function clearAll() {
-  if (!state.grid.some((row) => row.some((value) => value !== null))) return;
+  if (!state.grid.some((row) => row.some((value) => value !== null))) {
+    resetZoomHint();
+    return;
+  }
   if (!confirm("Clear all dots?")) return;
+  resetZoomHint();
   state.grid = Array.from({ length: rows }, () => Array(cols).fill(null));
   state.lastModified = null;
   state.arrowStart = null;
