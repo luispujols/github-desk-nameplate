@@ -250,7 +250,20 @@
           >
             −
           </button>
-          <span class="zoom-label" id="zoom-label">100%</span>
+          <button
+            type="button"
+            class="zoom-label"
+            id="zoom-label"
+            aria-disabled="true"
+          >
+            <svg class="zoom-reset-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 12a8 8 0 1 0 2.4-5.7" />
+              <path d="M4 4v4.5h4.5" />
+            </svg>
+            <span id="zoom-value">100%</span>
+          </button>
+          <span class="zoom-hint" id="zoom-hint" aria-hidden="true">Tap to reset zoom</span>
+          <span class="sr-only" id="zoom-status" aria-live="polite" aria-atomic="true"></span>
           <button
             type="button"
             id="zoom-in"
