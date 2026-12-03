@@ -13,6 +13,12 @@ Then open <http://localhost:8000/>. Alternatively, use the VS Code
 [Live Server](https://marketplace.visualstudio.com/items?itemName=ritwickdey.LiveServer)
 extension or run `npx serve github-pages`.
 
+## Drawing on a phone
+
+Select **Draw mode** to paint dots by swiping across the grid. A stroke that
+starts on a dot in the selected color erases dots instead. Turn Draw mode off
+to scroll the plate horizontally. Each stroke can be undone as one action.
+
 ## Run the regression tests
 
 The [Playwright](https://playwright.dev/) suite in [`tests/`](../tests/)
