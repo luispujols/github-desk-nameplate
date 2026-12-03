@@ -23,6 +23,12 @@ async function sendTouch(cdp, type, point) {
   });
 }
 
+async function endTouch(cdp) {
+  // Linux Chromium can consume the next tap after an instantaneous CDP swipe.
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  await sendTouch(cdp, "touchEnd");
+}
+
 async function expectStroke(page, row, firstCol, lastCol, filled) {
   await expect(page.locator(".nameplate-cell.filled")).toHaveCount(
     filled ? lastCol - firstCol + 1 : 0
@@ -104,7 +110,7 @@ test.describe("mobile Draw mode", () => {
     await sendTouch(cdp, "touchStart", start);
     await sendTouch(cdp, "touchMove", end);
     await sendTouch(cdp, "touchMove", start);
-    await sendTouch(cdp, "touchEnd");
+    await endTouch(cdp);
     await expectStroke(page, 2, 2, 8, true);
 
     const pointerEvents = await page.evaluate(() => window.drawPointerEvents);
@@ -132,7 +138,7 @@ test.describe("mobile Draw mode", () => {
     [start, end] = await strokePoints(page, 2, 2, 8);
     await sendTouch(cdp, "touchStart", start);
     await sendTouch(cdp, "touchMove", end);
-    await sendTouch(cdp, "touchEnd");
+    await endTouch(cdp);
     await expectStroke(page, 2, 2, 8, false);
 
     await page.locator("#undo").tap();
@@ -184,7 +190,7 @@ test.describe("mobile Draw mode", () => {
     await page.keyboard.press("Enter");
     await expect(draw).toHaveAttribute("aria-pressed", "false");
     await expect(page.locator(".nameplate-grid")).toHaveCSS("touch-action", "manipulation");
-    await sendTouch(cdp, "touchEnd");
+    await endTouch(cdp);
     await expectStroke(page, 2, 2, 8, true);
 
     await page.locator("#undo").tap();
