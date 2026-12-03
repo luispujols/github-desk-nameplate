@@ -782,6 +782,10 @@ main {
     grid-template-columns: 1fr;
   }
 
+  .shape-tools {
+    grid-template-columns: repeat(4, minmax(44px, 1fr));
+  }
+
   .text-size,
   .text-align {
     width: 100%;
