@@ -91,8 +91,18 @@ python3 .github/skills/pr-workflow/annotate-screenshot.py \
 
 Run the same command for the branch capture with `--label After` and its notes.
 The helper preserves the crop's proportions and pads unused space. It rejects
-boxes outside the crop and notes that do not fit. Upload the generated images
-as pull request attachments rather than committing them.
+boxes outside the crop and notes that do not fit.
+
+Before annotating, open the images in #4 and #6. Note their frame, box
+weight, badge shape, legend layout, and colors, and match them. When you
+change the helper, draw callout badges and legend badges with its one
+`badge()` function so both match.
+
+Before upload, open both final images at about 600px wide. Check that every
+number badge has a filled red or blue background with a white number. Check
+that boxes, numbers, and notes are readable. Fix any failure, regenerate the
+image, and check it again. Upload the generated images as pull request
+attachments rather than committing them.
 
 ## Submit for review
 
