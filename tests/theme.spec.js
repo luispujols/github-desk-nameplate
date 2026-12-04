@@ -95,7 +95,7 @@ test("theme menu works from the keyboard", async ({ page }, testInfo) => {
   await page.keyboard.press("Enter");
   await expect(page.locator("html")).toHaveAttribute("data-bench", "blueprint");
 
-  // Tab moves through the menu instead of cycling the dot color.
+  // Tab moves through the menu without changing the dot color.
   const activeSwatch = await page.locator('.swatch[aria-pressed="true"]').getAttribute("data-index");
   await page.keyboard.press("Tab");
   await expect(page.locator('[data-theme-bench="mat"]')).toBeFocused();
@@ -104,6 +104,44 @@ test("theme menu works from the keyboard", async ({ page }, testInfo) => {
   await page.keyboard.press("Escape");
   await expect(page.locator("#theme-menu")).toBeHidden();
   await expect(toggle).toBeFocused();
+
+  const bucket = page.locator("#paint-bucket");
+  for (let i = 0; i < 64 && !(await bucket.evaluate((node) => node === document.activeElement)); i += 1) {
+    await page.keyboard.press("Tab");
+  }
+  await expect(bucket).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(bucket).toHaveAttribute("aria-pressed", "true");
+});
+
+test("paint bucket stays visible when active on each workbench theme", async ({ page }, testInfo) => {
+  await openApp(page);
+  const toggle = page.locator("#theme-toggle");
+  const bucket = page.locator("#paint-bucket");
+  const colors = () => bucket.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { background: style.backgroundColor, foreground: style.color };
+  });
+
+  for (const name of ["Blueprint", "Cutting mat"]) {
+    await press(toggle, testInfo);
+    await press(page.getByRole("button", { name, exact: true }), testInfo);
+    await press(toggle, testInfo);
+    const inactive = await colors();
+
+    await press(bucket, testInfo);
+    await expect(bucket).toHaveAttribute("aria-pressed", "true");
+    if (testInfo.project.name === "desktop") await page.mouse.move(0, 0);
+    const active = await colors();
+    expect(active.background).not.toBe(inactive.background);
+    expect(contrastRatio(active.foreground, active.background)).toBeGreaterThanOrEqual(3);
+
+    if (testInfo.project.name === "desktop") {
+      await bucket.hover();
+      expect(await colors()).toEqual(active);
+    }
+    await press(bucket, testInfo);
+  }
 });
 
 test("modified shortcuts work while the theme picker has focus", async ({ page }, testInfo) => {

@@ -19,6 +19,18 @@ Select **Draw mode** to paint dots by swiping across the grid. A stroke that
 starts on a dot in the selected color erases dots instead. Turn Draw mode off
 to scroll the plate horizontally. Each stroke can be undone as one action.
 
+## Paint bucket
+
+Turn on **Paint bucket** (next to Undo and Redo), pick a color, then click a
+filled dot. Every filled dot connected to it horizontally, vertically, or
+diagonally changes to the selected color, whatever its original color.
+Clicking an empty spot does nothing. Each fill can be undone as one action.
+On desktop, use the arrow keys to highlight a cell, then press Enter or Space
+to fill its connected group. With a cell highlighted, pressing a palette
+shortcut selects that color and fills the group. Use Tab and Shift+Tab to move
+between controls. Turning on Draw mode turns the bucket off, and turning on
+the bucket turns Draw mode off.
+
 ## Themes
 
 Select **Theme** in the header to change the background. Original is the
@@ -27,17 +39,17 @@ in GitHub brand colors, and the plate stays black or white. The Holiday
 decorations switch adds string lights, snow, and a garland to any theme. The
 browser remembers the choice between visits when storage is available.
 
-Press <kbd>H</kbd> to move focus to the Theme button. Tab moves between the
-header buttons. Elsewhere, Tab still cycles the selected dot color. Undo and
-redo shortcuts work while the menu is focused. On short screens, scroll inside
-the menu to reach all options.
+Press <kbd>H</kbd> to move focus to the Theme button. Tab moves between
+controls. Undo and redo shortcuts work while the menu is focused. On short
+screens, scroll inside the menu to reach all options.
 
 ## Run the regression tests
 
 The [Playwright](https://playwright.dev/) suite in [`tests/`](../tests/)
 covers the designer on desktop, mobile portrait, and mobile landscape
-viewports: placing dots, undo and redo, mobile zoom and reset, the one-time
-zoom hint, the Reset button, the theme menu, layout fit, and tap target sizes.
+viewports: placing dots, Draw mode, Paint bucket, undo and redo, mobile zoom
+and reset, the one-time zoom hint, the Reset button, the theme menu, layout
+fit, and tap target sizes.
 It needs Node.js 20 or later.
 
 ```sh

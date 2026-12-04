@@ -224,6 +224,13 @@ html[data-bench] .history-btn:not(:disabled):hover {
   border-color: var(--tool-focus);
 }
 
+html[data-bench] .paint-bucket-btn[aria-pressed="true"],
+html[data-bench] .paint-bucket-btn[aria-pressed="true"]:hover {
+  background: var(--tool-active-bg);
+  border-color: var(--tool-active-bg);
+  color: var(--tool-active-text);
+}
+
 html[data-bench] :is(.btn, .shape-btn, .history-btn, .zoom-btn, .draw-mode-btn, .size-btn, .align-btn, .zoom-label, .swatch):focus-visible {
   outline: 3px solid var(--tool-focus);
   outline-offset: 2px;
@@ -258,6 +265,12 @@ html[data-bench] .swatch[aria-pressed="true"] {
     margin-top: -30px;
     padding: 10px;
     border-radius: 12px;
+  }
+}
+
+@media (max-width: 389px) {
+  html[data-bench] .shape-tools {
+    grid-template-columns: repeat(4, minmax(44px, 1fr));
   }
 }
 
