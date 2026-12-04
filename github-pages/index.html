@@ -39,6 +39,21 @@
       </button>
       <button
         type="button"
+        id="share-design"
+        class="header-action header-share"
+        aria-label="Share this design"
+        title="Share this design"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="18" cy="5" r="3" />
+          <circle cx="6" cy="12" r="3" />
+          <circle cx="18" cy="19" r="3" />
+          <path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4" />
+        </svg>
+        <span>Share</span>
+      </button>
+      <button
+        type="button"
         id="clear-all"
         class="header-action header-reset"
         aria-label="Reset: clear all dots"
@@ -50,6 +65,12 @@
         </svg>
         <span>Reset</span>
       </button>
+      <span
+        id="share-status"
+        class="share-status"
+        role="status"
+        aria-live="polite"
+      ></span>
     </header>
 
     <main>

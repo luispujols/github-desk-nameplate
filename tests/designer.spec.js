@@ -121,6 +121,7 @@ test("buttons are large enough to tap", async ({ page }) => {
   // include CSS transforms, so this checks the real hit area.
   const selectors = [
     "#plate-theme",
+    "#share-design",
     "#clear-all",
     "#shift-left",
     "#shift-right",

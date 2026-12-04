@@ -19,13 +19,21 @@ Select **Draw mode** to paint dots by swiping across the grid. A stroke that
 starts on a dot in the selected color erases dots instead. Turn Draw mode off
 to scroll the plate horizontally. Each stroke can be undone as one action.
 
+## Sharing a design
+
+Select **Share** to open the device share sheet or copy a link. The link stores
+the grid and plate theme in versioned query parameters. Opening a valid link
+loads that design and removes the parameters from the address bar. Undo restores
+the design that was open before the link, including after a reload if you have
+not edited the shared design.
+
 ## Run the regression tests
 
 The [Playwright](https://playwright.dev/) suite in [`tests/`](../tests/)
 covers the designer on desktop, mobile portrait, and mobile landscape
 viewports: placing dots, undo and redo, mobile zoom and reset, the one-time
-zoom hint, the Reset button, layout fit, and tap target sizes. It needs
-Node.js 20 or later.
+zoom hint, the Reset button, sharing and opening designs, layout fit, and tap
+target sizes. It needs Node.js 20 or later.
 
 ```sh
 npm install
