@@ -27,8 +27,9 @@ diagonally changes to the selected color, whatever its original color.
 Clicking an empty spot does nothing. Each fill can be undone as one action.
 On desktop, use the arrow keys to highlight a cell, then press Enter or Space
 to fill its connected group. With a cell highlighted, pressing a palette
-shortcut selects that color and fills the group. Turning on Draw mode turns
-the bucket off, and turning on the bucket turns Draw mode off.
+shortcut selects that color and fills the group. Use Tab and Shift+Tab to move
+between controls. Turning on Draw mode turns the bucket off, and turning on
+the bucket turns Draw mode off.
 
 ## Run the regression tests
 

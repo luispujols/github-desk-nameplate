@@ -101,28 +101,56 @@ test("keyboard navigation and color shortcuts fill the connected region", async 
   await expect(cell(page, 3, 3)).toHaveCSS("background-color", "rgb(193, 46, 31)");
 });
 
+test("keyboard users can tab to and activate the paint bucket", async ({ page }) => {
+  await openApp(page);
+  const bucket = page.locator("#paint-bucket");
+
+  let reachedBucket = false;
+  for (let i = 0; i < 64; i += 1) {
+    await page.keyboard.press("Tab");
+    reachedBucket = await bucket.evaluate(
+      (button) => button === document.activeElement
+    );
+    if (reachedBucket) break;
+  }
+
+  expect(reachedBucket).toBe(true);
+  await page.keyboard.press("Space");
+  await expect(bucket).toHaveAttribute("aria-pressed", "true");
+});
+
 test("dragging with the bucket on does not activate a cell", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "Mouse drag only");
   await openApp(page);
-  const seed = cell(page, 2, 2);
-  const empty = cell(page, 2, 3);
+  const seed = cell(page, 6, 2);
+  const secondSeed = cell(page, 6, 5);
 
   await page.locator('.swatch[data-index="1"]').click();
   await seed.click();
+  await secondSeed.click();
+  await page.locator('.swatch[data-index="2"]').click();
   await page.locator("#paint-bucket").click();
 
   const start = await seed.boundingBox();
-  const middle = await empty.boundingBox();
+  const grid = await page.locator(".nameplate-grid").boundingBox();
+  const outsideY = grid.y + grid.height + 20;
   await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
   await page.mouse.down();
-  await page.mouse.move(middle.x + middle.width / 2, middle.y + middle.height / 2);
+  await page.mouse.move(start.x + start.width / 2, outsideY);
   await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
   await page.mouse.up();
-
   await expect(seed).toHaveCSS("background-color", "rgb(193, 46, 31)");
-  await expect(empty).not.toHaveClass(/\bfilled\b/);
+
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(start.x + start.width / 2, outsideY);
+  await page.mouse.up();
+  await expect(seed).toHaveCSS("background-color", "rgb(193, 46, 31)");
+
+  await secondSeed.click();
+  await expect(secondSeed).toHaveCSS("background-color", "rgb(255, 144, 22)");
 });
 
 test("touch scrolling with the bucket on does not recolor a dot", async ({

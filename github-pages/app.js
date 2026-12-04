@@ -521,6 +521,15 @@ function enablePointerPainting() {
     }
   }
 
+  function finishBucketGesture() {
+    if (!bucketGesture) return;
+    const finished = bucketGesture;
+    bucketGesture = null;
+    if (finished.captureTarget.hasPointerCapture(finished.pointerId)) {
+      finished.captureTarget.releasePointerCapture(finished.pointerId);
+    }
+  }
+
   function paintDragTo(cell) {
     if (!drag || !cell) return;
     const from = drag.last || drag.start;
@@ -559,7 +568,7 @@ function enablePointerPainting() {
   }
   finishPaintingStroke = () => {
     finishDrag();
-    bucketGesture = null;
+    finishBucketGesture();
   };
 
   el.grid.addEventListener("pointerdown", (event) => {
@@ -567,11 +576,14 @@ function enablePointerPainting() {
     suppressClick = false;
     if (state.paintBucket) {
       if (event.button !== 0 || !event.isPrimary) return;
+      const captureTarget = event.target;
       bucketGesture = {
         pointerId: event.pointerId,
         x: event.clientX,
         y: event.clientY,
+        captureTarget,
       };
+      captureTarget.setPointerCapture(event.pointerId);
       return;
     }
     const touch =
@@ -618,7 +630,7 @@ function enablePointerPainting() {
 
   el.grid.addEventListener("pointerup", (event) => {
     trackBucketGesture(event);
-    if (event.pointerId === bucketGesture?.pointerId) bucketGesture = null;
+    if (event.pointerId === bucketGesture?.pointerId) finishBucketGesture();
     if (!drag || event.pointerId !== drag.pointerId) return;
     if (drag.touch) event.preventDefault();
     paintDragTo(gridCellFromPoint(event.clientX, event.clientY));
@@ -627,11 +639,17 @@ function enablePointerPainting() {
   el.grid.addEventListener("pointercancel", (event) => {
     if (event.pointerId === bucketGesture?.pointerId) {
       suppressClick = true;
+      finishBucketGesture();
+    }
+    finishDrag(event);
+  });
+  el.grid.addEventListener("lostpointercapture", (event) => {
+    if (event.pointerId === bucketGesture?.pointerId) {
+      suppressClick = true;
       bucketGesture = null;
     }
     finishDrag(event);
   });
-  el.grid.addEventListener("lostpointercapture", finishDrag);
   el.grid.addEventListener(
     "click",
     (event) => {
@@ -842,14 +860,6 @@ function onKeyDown(e) {
   if (moves[e.key]) {
     e.preventDefault();
     moveHighlight(moves[e.key][0], moves[e.key][1]);
-    return;
-  }
-
-  // Tab cycles the active color (Shift+Tab goes back).
-  if (e.key === "Tab") {
-    e.preventDefault();
-    const n = colors.length;
-    setActive((state.active + (e.shiftKey ? -1 : 1) + n) % n);
     return;
   }
 
