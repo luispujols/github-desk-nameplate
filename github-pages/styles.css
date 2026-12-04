@@ -400,6 +400,18 @@ main {
   cursor: default;
 }
 
+.paint-bucket-btn[aria-pressed="true"],
+.paint-bucket-btn[aria-pressed="true"]:hover {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.paint-bucket-btn:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .header-action {
   min-width: 0;
   min-height: 44px;
@@ -749,11 +761,29 @@ main {
     width: auto;
   }
 
+  /* One row of equal 44px+ buttons so the paint bucket doesn't wrap. */
+  .shape-tools {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(44px, 1fr));
+    gap: 6px;
+  }
+
+  .shape-btn,
+  .history-btn {
+    width: 100%;
+    padding-right: 4px;
+    padding-left: 4px;
+  }
+
 }
 
 @media (max-width: 360px) {
   .toolbar-text {
     grid-template-columns: 1fr;
+  }
+
+  .shape-tools {
+    grid-template-columns: repeat(4, minmax(44px, 1fr));
   }
 
   .text-size,

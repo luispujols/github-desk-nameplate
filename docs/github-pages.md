@@ -19,6 +19,18 @@ Select **Draw mode** to paint dots by swiping across the grid. A stroke that
 starts on a dot in the selected color erases dots instead. Turn Draw mode off
 to scroll the plate horizontally. Each stroke can be undone as one action.
 
+## Paint bucket
+
+Turn on **Paint bucket** (next to Undo and Redo), pick a color, then click a
+filled dot. Every filled dot connected to it horizontally, vertically, or
+diagonally changes to the selected color, whatever its original color.
+Clicking an empty spot does nothing. Each fill can be undone as one action.
+On desktop, use the arrow keys to highlight a cell, then press Enter or Space
+to fill its connected group. With a cell highlighted, pressing a palette
+shortcut selects that color and fills the group. Use Tab and Shift+Tab to move
+between controls. Turning on Draw mode turns the bucket off, and turning on
+the bucket turns Draw mode off.
+
 ## Run the regression tests
 
 The [Playwright](https://playwright.dev/) suite in [`tests/`](../tests/)
