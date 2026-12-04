@@ -24,6 +24,17 @@
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <link rel="apple-touch-icon" href="favicon.svg" />
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="themes.css" />
+    <script>
+      // Apply the saved theme before first paint so the page does not flash.
+      try {
+        const saved = JSON.parse(localStorage.getItem("nameplate-theme-v1") || "null");
+        if (saved && (saved.bench === "blueprint" || saved.bench === "mat")) {
+          document.documentElement.dataset.bench = saved.bench;
+        }
+        if (saved && saved.holiday) document.documentElement.dataset.holiday = "";
+      } catch {}
+    </script>
   </head>
   <body>
     <header class="app-header">
@@ -37,6 +48,53 @@
         <span class="plate-theme-icon" aria-hidden="true"></span>
         <span>Swap plate &amp; logo colors</span>
       </button>
+      <div class="theme-picker" id="theme-picker">
+        <button
+          type="button"
+          id="theme-toggle"
+          class="header-action theme-toggle"
+          aria-keyshortcuts="H"
+          aria-expanded="false"
+          aria-controls="theme-menu"
+          aria-label="Theme: Original"
+          title="Change theme"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M12 3a9 9 0 1 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-.9-.5-1.3-.3-.3-.5-.8-.5-1.2 0-1.1.9-2 2-2h2.3A4.7 4.7 0 0 0 21 9.8C21 6 17 3 12 3z"
+            />
+            <circle cx="7.5" cy="11.5" r="1.3" />
+            <circle cx="10" cy="7.5" r="1.3" />
+            <circle cx="14.5" cy="7.5" r="1.3" />
+          </svg>
+          <span class="theme-toggle-label">Theme</span>
+        </button>
+        <div id="theme-menu" class="theme-menu" role="group" aria-label="Theme" hidden>
+          <button type="button" class="theme-option" data-theme-bench="" aria-pressed="true">
+            <span class="theme-swatch theme-swatch-original" aria-hidden="true"></span>
+            Original
+          </button>
+          <button type="button" class="theme-option" data-theme-bench="blueprint" aria-pressed="false">
+            <span class="theme-swatch theme-swatch-blueprint" aria-hidden="true"></span>
+            Blueprint
+          </button>
+          <button type="button" class="theme-option" data-theme-bench="mat" aria-pressed="false">
+            <span class="theme-swatch theme-swatch-mat" aria-hidden="true"></span>
+            Cutting mat
+          </button>
+          <hr />
+          <button
+            type="button"
+            id="holiday-toggle"
+            class="theme-option theme-switch"
+            role="switch"
+            aria-checked="false"
+          >
+            <span class="theme-switch-track" aria-hidden="true"></span>
+            Holiday decorations
+          </button>
+        </div>
+      </div>
       <button
         type="button"
         id="clear-all"

@@ -19,12 +19,23 @@ Select **Draw mode** to paint dots by swiping across the grid. A stroke that
 starts on a dot in the selected color erases dots instead. Turn Draw mode off
 to scroll the plate horizontally. Each stroke can be undone as one action.
 
+## Themes
+
+Select **Theme** in the header to change the background. Original is the
+default. Blueprint and Cutting mat place the nameplate on a workbench surface
+in GitHub brand colors, and the plate stays black or white. The Holiday
+decorations switch adds string lights, snow, and a garland to any theme. The
+browser remembers the choice between visits when storage is available.
+
+Press <kbd>H</kbd> to move focus to the Theme button. Tab moves between the
+header buttons. Elsewhere, Tab still cycles the selected dot color.
+
 ## Run the regression tests
 
 The [Playwright](https://playwright.dev/) suite in [`tests/`](../tests/)
 covers the designer on desktop, mobile portrait, and mobile landscape
 viewports: placing dots, undo and redo, mobile zoom and reset, the one-time
-zoom hint, the Reset button, layout fit, and tap target sizes. It needs
+zoom hint, the Reset button, the theme menu, layout fit, and tap target sizes. It needs
 Node.js 20 or later.
 
 ```sh

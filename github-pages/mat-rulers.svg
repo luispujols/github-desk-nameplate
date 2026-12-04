@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" fill="none" stroke="#5fed83" stroke-linecap="round">
+  <g stroke-opacity=".45" stroke-width="1.2">
+    <path d="M0 24 H1600 M24 0 V900"/>
+    <path d="M0 0 L620 900" stroke-dasharray="2 8"/>
+    <path d="M1600 0 L980 900" stroke-dasharray="2 8"/>
+    <path d="M800 0 V900" stroke-opacity=".2"/>
+  </g>
+  <g stroke-opacity=".55" stroke-width="1">
+    <path id="t" d="M48 24 v10 M72 24 v10 M96 24 v10 M120 24 v22 M144 24 v10 M168 24 v10 M192 24 v10 M216 24 v10 M240 24 v22"/>
+    <use href="#t" x="240"/><use href="#t" x="480"/><use href="#t" x="720"/><use href="#t" x="960"/><use href="#t" x="1200"/><use href="#t" x="1440"/>
+    <g transform="rotate(90 24 24)"><use href="#t"/><use href="#t" x="240"/><use href="#t" x="480"/><use href="#t" x="720"/></g>
+  </g>
+  <g fill="#5fed83" fill-opacity=".5" stroke="none" font-family="ui-monospace,Menlo,monospace" font-size="12">
+    <text x="114" y="62">1</text><text x="234" y="62">2</text><text x="354" y="62">3</text><text x="474" y="62">4</text><text x="594" y="62">5</text><text x="714" y="62">6</text><text x="834" y="62">7</text><text x="954" y="62">8</text><text x="1074" y="62">9</text><text x="1190" y="62">10</text><text x="1310" y="62">11</text><text x="1430" y="62">12</text>
+  </g>
+  <g stroke-opacity=".3" stroke-width="1"><circle cx="1480" cy="780" r="70"/><circle cx="1480" cy="780" r="4"/><path d="M1380 780 h200 M1480 680 v200"/></g>
+</svg>

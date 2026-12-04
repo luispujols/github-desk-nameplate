@@ -308,6 +308,10 @@ const el = {
   zoomStatus: document.getElementById("zoom-status"),
   zoomHint: document.getElementById("zoom-hint"),
   textInput: document.getElementById("text-input"),
+  themePicker: document.getElementById("theme-picker"),
+  themeToggle: document.getElementById("theme-toggle"),
+  themeMenu: document.getElementById("theme-menu"),
+  holidayToggle: document.getElementById("holiday-toggle"),
 };
 
 const cellEls = []; // cellEls[r][c] -> button element
@@ -728,7 +732,127 @@ function clearHighlight() {
   paintCell(row, col);
 }
 
+// Theme picker ------------------------------------------------------------
+// The index.html head script applies the saved theme before first paint;
+// this code keeps the menu, storage and <meta name="theme-color"> in sync.
+const THEME_KEY = "nameplate-theme-v1";
+const BENCHES = {
+  "": { label: "Original", color: "#f5f6f8" },
+  blueprint: { label: "Blueprint", color: "#0040a7" },
+  mat: { label: "Cutting mat", color: "#0a241b" },
+};
+
+function currentTheme() {
+  const root = document.documentElement;
+  const bench = root.dataset.bench in BENCHES ? root.dataset.bench : "";
+  return { bench, holiday: root.hasAttribute("data-holiday") };
+}
+
+function applyTheme(theme, persist = true) {
+  const root = document.documentElement;
+  if (theme.bench) root.dataset.bench = theme.bench;
+  else delete root.dataset.bench;
+  root.toggleAttribute("data-holiday", theme.holiday);
+
+  const { label, color } = BENCHES[theme.bench];
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute("content", color);
+  el.themeMenu.querySelectorAll("[data-theme-bench]").forEach((option) => {
+    option.setAttribute(
+      "aria-pressed",
+      String(option.dataset.themeBench === theme.bench)
+    );
+  });
+  el.holidayToggle.setAttribute("aria-checked", String(theme.holiday));
+  const summary = `${label}${theme.holiday ? ", holiday decorations on" : ""}`;
+  el.themeToggle.setAttribute("aria-label", `Theme: ${summary}`);
+  el.themeToggle.title = `Change theme (now ${summary})`;
+
+  if (!persist) return;
+  try {
+    localStorage.setItem(THEME_KEY, JSON.stringify(theme));
+  } catch {
+    // Storage can be unavailable (private mode); the theme still applies.
+  }
+}
+
+function themeOptions() {
+  return [...el.themeMenu.querySelectorAll(".theme-option")];
+}
+
+function setThemeMenuOpen(open, { focusToggle = false } = {}) {
+  el.themeMenu.hidden = !open;
+  el.themeToggle.setAttribute("aria-expanded", String(open));
+  if (open) {
+    const selected = el.themeMenu.querySelector('[aria-pressed="true"]');
+    (selected || themeOptions()[0]).focus();
+  } else if (focusToggle) {
+    el.themeToggle.focus();
+  }
+}
+
+// Keys inside the picker: arrows move between options, Escape closes, and Tab
+// keeps its native meaning instead of cycling the dot color.
+function onThemePickerKey(e) {
+  if (e.key === "Escape") {
+    e.preventDefault();
+    setThemeMenuOpen(false, { focusToggle: true });
+    return;
+  }
+  if (el.themeMenu.hidden) {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setThemeMenuOpen(true);
+    }
+    return;
+  }
+  const options = themeOptions();
+  const index = options.indexOf(document.activeElement);
+  const moves = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: -1 };
+  if (e.key in moves) {
+    e.preventDefault();
+    const next = (moves[e.key] + options.length) % options.length;
+    options[next].focus();
+  }
+}
+
+function initThemePicker() {
+  applyTheme(currentTheme(), false);
+  el.themeToggle.addEventListener("click", () => {
+    setThemeMenuOpen(el.themeMenu.hidden);
+  });
+  el.themeMenu.querySelectorAll("[data-theme-bench]").forEach((option) => {
+    option.addEventListener("click", () => {
+      applyTheme({ ...currentTheme(), bench: option.dataset.themeBench });
+    });
+  });
+  el.holidayToggle.addEventListener("click", () => {
+    const theme = currentTheme();
+    applyTheme({ ...theme, holiday: !theme.holiday });
+  });
+  document.addEventListener("click", (e) => {
+    if (!el.themeMenu.hidden && !el.themePicker.contains(e.target)) {
+      setThemeMenuOpen(false);
+    }
+  });
+  // Close when keyboard focus leaves the picker. Taps that blur to <body>
+  // (iOS Safari does not focus tapped buttons) are left to the click handler.
+  el.themePicker.addEventListener("focusout", () => {
+    setTimeout(() => {
+      const active = document.activeElement;
+      if (active && active !== document.body && !el.themePicker.contains(active)) {
+        setThemeMenuOpen(false);
+      }
+    });
+  });
+}
+
 function onKeyDown(e) {
+  if (el.themePicker.contains(e.target)) {
+    onThemePickerKey(e);
+    return;
+  }
   const modifier = e.ctrlKey || e.metaKey;
   const key = e.key.toLowerCase();
   const editable =
@@ -766,7 +890,17 @@ function onKeyDown(e) {
     return;
   }
 
-  // Tab cycles the active color (Shift+Tab goes back).
+  // H jumps to the Theme button so keyboard users can reach the header.
+  // (T is taken by Bright Green.)
+  if (key === "h" && !e.shiftKey) {
+    e.preventDefault();
+    el.themeToggle.focus();
+    return;
+  }
+
+  // Tab cycles the active color (Shift+Tab goes back). Inside the header it
+  // moves focus normally between the header buttons.
+  if (e.key === "Tab" && e.target.closest?.(".app-header")) return;
   if (e.key === "Tab") {
     e.preventDefault();
     const n = colors.length;
@@ -1214,6 +1348,7 @@ function init() {
   });
   el.textInput.value = state.textValue;
   document.addEventListener("keydown", onKeyDown);
+  initThemePicker();
   let mobileZoomMode = isMobileZoomMode();
   let mobileZoomOrientation = zoomOrientation();
   function syncMobileLayout() {
