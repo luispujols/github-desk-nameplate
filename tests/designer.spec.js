@@ -15,7 +15,8 @@ test("loads without console errors or failed requests", async ({ page }) => {
 
   await openApp(page);
   await expect(page).toHaveTitle("Nameplate Designer");
-  await expect(page.locator(".swatch")).toHaveCount(14);
+  await expect(page.locator(".swatch[data-index]")).toHaveCount(14);
+  await expect(page.locator(".contribution-swatch")).toHaveCount(1);
   expect(problems).toEqual([]);
 });
 

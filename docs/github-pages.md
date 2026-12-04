@@ -25,6 +25,11 @@ Turn on **Paint bucket** (next to Undo and Redo), pick a color, then click a
 filled dot. Every filled dot connected to it horizontally, vertically, or
 diagonally changes to the selected color, whatever its original color.
 Clicking an empty spot does nothing. Each fill can be undone as one action.
+Select **Contribution greens** in the palette to fill an empty connected area
+or recolor a connected filled area with Grass Green, Bambu Green, and Mistletoe
+Green. Empty areas connect horizontally and vertically. Filled dots also
+connect diagonally. Each spot gets a random green, and undo restores the prior
+colors.
 On desktop, use the arrow keys to highlight a cell, then press Enter or Space
 to fill its connected group. With a cell highlighted, pressing a palette
 shortcut selects that color and fills the group. Use Tab and Shift+Tab to move
