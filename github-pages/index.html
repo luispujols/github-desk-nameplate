@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-bench="mat" data-holiday>
   <head>
     <meta charset="utf-8" />
     <meta
@@ -12,7 +12,7 @@
       content="Plan the dot layout for your GitHub contribution-graph desk nameplate."
     />
     <!-- Full-page app feel when added to a phone home screen (standalone). -->
-    <meta name="theme-color" content="#f5f6f8" />
+    <meta name="theme-color" content="#0a241b" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta
@@ -26,14 +26,24 @@
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="themes.css" />
     <script>
-      // Apply the saved theme before first paint so the page does not flash.
+      // Apply a saved theme before first paint so the page does not flash.
       try {
-        const saved = JSON.parse(localStorage.getItem("nameplate-theme-v1") || "null");
-        if (saved && (saved.bench === "blueprint" || saved.bench === "mat")) {
-          document.documentElement.dataset.bench = saved.bench;
+        const stored = localStorage.getItem("nameplate-theme-v1");
+        if (stored !== null) {
+          const saved = JSON.parse(stored);
+          const colors = { "": "#f5f6f8", blueprint: "#0040a7", mat: "#0a241b" };
+          if (saved && Object.prototype.hasOwnProperty.call(colors, saved.bench) && typeof saved.holiday === "boolean") {
+            if (saved.bench) document.documentElement.dataset.bench = saved.bench;
+            else document.documentElement.removeAttribute("data-bench");
+            document.documentElement.toggleAttribute("data-holiday", saved.holiday);
+            document.querySelector('meta[name="theme-color"]').content = colors[saved.bench];
+          } else {
+            console.warn("Ignoring invalid saved theme; using the default theme.");
+          }
         }
-        if (saved && saved.holiday) document.documentElement.dataset.holiday = "";
-      } catch {}
+      } catch (error) {
+        console.warn("Could not load the saved theme; using the default theme.", error);
+      }
     </script>
   </head>
   <body>
@@ -56,8 +66,8 @@
           aria-keyshortcuts="H"
           aria-expanded="false"
           aria-controls="theme-menu"
-          aria-label="Theme: Original"
-          title="Change theme"
+          aria-label="Theme: Cutting mat, holiday decorations on"
+          title="Change theme (now Cutting mat, holiday decorations on)"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path
@@ -70,7 +80,7 @@
           <span class="theme-toggle-label">Theme</span>
         </button>
         <div id="theme-menu" class="theme-menu" role="group" aria-label="Theme" hidden>
-          <button type="button" class="theme-option" data-theme-bench="" aria-pressed="true">
+          <button type="button" class="theme-option" data-theme-bench="" aria-pressed="false">
             <span class="theme-swatch theme-swatch-original" aria-hidden="true"></span>
             Original
           </button>
@@ -78,7 +88,7 @@
             <span class="theme-swatch theme-swatch-blueprint" aria-hidden="true"></span>
             Blueprint
           </button>
-          <button type="button" class="theme-option" data-theme-bench="mat" aria-pressed="false">
+          <button type="button" class="theme-option" data-theme-bench="mat" aria-pressed="true">
             <span class="theme-swatch theme-swatch-mat" aria-hidden="true"></span>
             Cutting mat
           </button>
@@ -88,7 +98,7 @@
             id="holiday-toggle"
             class="theme-option theme-switch"
             role="switch"
-            aria-checked="false"
+            aria-checked="true"
           >
             <span class="theme-switch-track" aria-hidden="true"></span>
             Holiday decorations

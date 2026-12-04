@@ -33,10 +33,10 @@ the bucket turns Draw mode off.
 
 ## Themes
 
-Select **Theme** in the header to change the background. Original is the
-default. Blueprint and Cutting mat place the nameplate on a workbench surface
-in GitHub brand colors, and the plate stays black or white. The Holiday
-decorations switch adds string lights, snow, and a garland to any theme. The
+Select **Theme** in the header to change the background. Cutting mat with
+holiday decorations is the default. Original and Blueprint are also available,
+and the plate stays black or white on every background. Use the Holiday
+decorations switch to add or remove string lights, snow, and a garland. The
 browser remembers the choice between visits when storage is available.
 
 Press <kbd>H</kbd> to move focus to the Theme button. Tab moves between

@@ -17,29 +17,69 @@ function contrastRatio(first, second) {
   return (light + 0.05) / (dark + 0.05);
 }
 
+test("the default theme appears before app startup and preserves saved choices", async ({ page }, testInfo) => {
+  await page.route("**/app.js", (route) =>
+    route.fulfill({ contentType: "text/javascript", body: "" })
+  );
+  await page.goto("/");
+  const root = page.locator("html");
+  await expect(root).toHaveAttribute("data-bench", "mat");
+  await expect(root).toHaveAttribute("data-holiday", "");
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#0a241b");
+  await expect(page.locator("#theme-toggle")).toHaveAttribute(
+    "aria-label",
+    "Theme: Cutting mat, holiday decorations on"
+  );
+
+  await page.evaluate((key) => {
+    localStorage.setItem(key, JSON.stringify({ bench: "blueprint", holiday: false }));
+  }, THEME_KEY);
+  await page.reload();
+  await expect(root).toHaveAttribute("data-bench", "blueprint");
+  await expect(root).not.toHaveAttribute("data-holiday", /.*/);
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#0040a7");
+
+  await page.evaluate((key) => {
+    localStorage.setItem(key, JSON.stringify({ bench: "", holiday: false }));
+  }, THEME_KEY);
+  await page.reload();
+  await expect(root).not.toHaveAttribute("data-bench", /.*/);
+  await expect(root).not.toHaveAttribute("data-holiday", /.*/);
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#f5f6f8");
+
+  await page.unroute("**/app.js");
+  await page.reload();
+  await expect(page.locator("#theme-toggle")).toHaveAttribute("aria-label", "Theme: Original");
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#f5f6f8");
+  await press(page.locator("#theme-toggle"), testInfo);
+  await expect(page.locator('[data-theme-bench=""]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#holiday-toggle")).toHaveAttribute("aria-checked", "false");
+});
+
 test("theme menu switches bench and holiday decorations and remembers them", async ({ page }, testInfo) => {
   await openApp(page);
   const root = page.locator("html");
   const toggle = page.locator("#theme-toggle");
   const menu = page.locator("#theme-menu");
 
-  await expect(root).not.toHaveAttribute("data-bench", /.*/);
+  await expect(root).toHaveAttribute("data-bench", "mat");
+  await expect(root).toHaveAttribute("data-holiday", "");
   await expect(menu).toBeHidden();
 
   await press(toggle, testInfo);
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await expect(menu.locator('[data-theme-bench=""]')).toHaveAttribute("aria-pressed", "true");
+  await expect(menu.locator('[data-theme-bench="mat"]')).toHaveAttribute("aria-pressed", "true");
 
-  await press(menu.getByRole("button", { name: "Cutting mat" }), testInfo);
-  await expect(root).toHaveAttribute("data-bench", "mat");
-  await expect(menu.getByRole("button", { name: "Cutting mat" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#0a241b");
+  await press(menu.getByRole("button", { name: "Blueprint" }), testInfo);
+  await expect(root).toHaveAttribute("data-bench", "blueprint");
+  await expect(menu.getByRole("button", { name: "Blueprint" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#0040a7");
 
   const holiday = menu.getByRole("switch", { name: "Holiday decorations" });
   await press(holiday, testInfo);
-  await expect(root).toHaveAttribute("data-holiday", "");
-  await expect(holiday).toHaveAttribute("aria-checked", "true");
-  await expect(toggle).toHaveAttribute("aria-label", "Theme: Cutting mat, holiday decorations on");
+  await expect(root).not.toHaveAttribute("data-holiday", /.*/);
+  await expect(holiday).toHaveAttribute("aria-checked", "false");
+  await expect(toggle).toHaveAttribute("aria-label", "Theme: Blueprint");
 
   // Tapping outside closes the menu; decorations then never block a control.
   await press(page.locator(".nameplate-cell").first(), testInfo);
@@ -57,60 +97,82 @@ test("theme menu switches bench and holiday decorations and remembers them", asy
   expect(blocked).toEqual([]);
 
   await page.reload();
-  await expect(root).toHaveAttribute("data-bench", "mat");
-  await expect(root).toHaveAttribute("data-holiday", "");
+  await expect(root).toHaveAttribute("data-bench", "blueprint");
+  await expect(root).not.toHaveAttribute("data-holiday", /.*/);
   expect(JSON.parse(await page.evaluate((key) => localStorage.getItem(key), THEME_KEY))).toEqual({
-    bench: "mat",
-    holiday: true,
+    bench: "blueprint",
+    holiday: false,
   });
 
   await press(toggle, testInfo);
   await press(menu.getByRole("button", { name: "Original" }), testInfo);
+  await press(holiday, testInfo);
   await expect(root).not.toHaveAttribute("data-bench", /.*/);
   await expect(root).toHaveAttribute("data-holiday", "");
 });
 
-test("holiday lights cast colored glows on the Original theme", async ({ page }, testInfo) => {
+test("holiday lights cast colored glows on the Original theme", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript((key) => {
+    localStorage.setItem(key, JSON.stringify({ bench: "", holiday: true }));
+  }, THEME_KEY);
   await openApp(page);
-  await press(page.locator("#theme-toggle"), testInfo);
-  await press(page.getByRole("switch", { name: "Holiday decorations" }), testInfo);
   await expect(page.locator("html")).not.toHaveAttribute("data-bench", /.*/);
   await expect(page.locator("html")).toHaveAttribute("data-holiday", "");
 
-  const { background, glows } = await page.evaluate(async () => {
-    const imageStyle = getComputedStyle(document.body, "::after").backgroundImage;
-    const source = imageStyle.match(/url\(["']?([^"')]+)["']?\)/);
+  const { background, glows, lights } = await page.evaluate(async () => {
+    const style = getComputedStyle(document.body, "::after");
+    const source = style.backgroundImage.match(/url\(["']?([^"')]+)["']?\)/);
     if (!source) throw new Error("Holiday string lights are missing");
-    const image = new Image();
-    image.src = source[1];
-    await image.decode();
-    const canvas = document.createElement("canvas");
-    canvas.width = 160;
-    canvas.height = 44;
-    const context = canvas.getContext("2d");
-    context.fillStyle = getComputedStyle(document.body).backgroundColor;
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    const background = [...context.getImageData(0, 0, 1, 1).data];
-    context.drawImage(image, 0, 0);
-    return {
-      background,
-      glows: Object.fromEntries(
-        [["red", 26, 22], ["yellow", 66, 27], ["green", 106, 27], ["blue", 146, 22]]
-          .map(([name, x, y]) => [name, [...context.getImageData(x, y, 1, 1).data]])
-      ),
-    };
+    const response = await fetch(source[1]);
+    if (!response.ok) throw new Error("Could not load holiday string lights");
+    const svg = await response.text();
+    const staticSvg = svg.replace("</style>", ".halo { animation: none !important; }</style>");
+    if (staticSvg === svg) throw new Error("Could not freeze the holiday light animation");
+    const imageUrl = URL.createObjectURL(new Blob([staticSvg], { type: "image/svg+xml" }));
+    try {
+      const image = new Image();
+      image.src = imageUrl;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = 160;
+      canvas.height = 44;
+      const context = canvas.getContext("2d");
+      context.fillStyle = getComputedStyle(document.body).backgroundColor;
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      const background = [...context.getImageData(0, 0, 1, 1).data];
+      context.drawImage(image, 0, 0);
+      return {
+        background,
+        lights: {
+          display: style.display,
+          visibility: style.visibility,
+          opacity: Number(style.opacity),
+          height: parseFloat(style.height),
+        },
+        glows: Object.fromEntries(
+          [["red", 26, 22], ["yellow", 66, 27], ["green", 106, 27], ["blue", 146, 22]]
+            .map(([name, x, y]) => [name, [...context.getImageData(x, y, 1, 1).data]])
+        ),
+      };
+    } finally {
+      URL.revokeObjectURL(imageUrl);
+    }
   });
 
+  expect(lights.display).not.toBe("none");
+  expect(lights.visibility).toBe("visible");
+  expect(lights.opacity).toBeGreaterThan(0);
+  expect(lights.height).toBeGreaterThan(0);
   const change = (color, channel) => glows[color][channel] - background[channel];
-  expect(change("red", 0)).toBeGreaterThan(change("red", 1) + 3);
-  expect(change("red", 0)).toBeGreaterThan(change("red", 2) + 3);
-  expect(change("yellow", 0)).toBeGreaterThan(change("yellow", 2) + 3);
-  expect(change("yellow", 1)).toBeGreaterThan(change("yellow", 2) + 3);
-  expect(change("green", 1)).toBeGreaterThan(change("green", 0) + 3);
-  expect(change("green", 1)).toBeGreaterThan(change("green", 2) + 3);
-  expect(change("blue", 2)).toBeGreaterThan(change("blue", 0) + 3);
-  expect(change("blue", 2)).toBeGreaterThan(change("blue", 1) + 3);
+  expect(change("red", 0)).toBeGreaterThan(change("red", 1) + 15);
+  expect(change("red", 0)).toBeGreaterThan(change("red", 2) + 15);
+  expect(change("yellow", 0)).toBeGreaterThan(change("yellow", 2) + 15);
+  expect(change("yellow", 1)).toBeGreaterThan(change("yellow", 2) + 15);
+  expect(change("green", 1)).toBeGreaterThan(change("green", 0) + 15);
+  expect(change("green", 1)).toBeGreaterThan(change("green", 2) + 15);
+  expect(change("blue", 2)).toBeGreaterThan(change("blue", 0) + 15);
+  expect(change("blue", 2)).toBeGreaterThan(change("blue", 1) + 8);
 });
 
 test("theme menu works from the keyboard", async ({ page }, testInfo) => {
@@ -131,8 +193,9 @@ test("theme menu works from the keyboard", async ({ page }, testInfo) => {
   await expect(toggle).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.locator("#theme-menu")).toBeVisible();
-  await expect(page.locator('[data-theme-bench=""]')).toBeFocused();
+  await expect(page.locator('[data-theme-bench="mat"]')).toBeFocused();
 
+  await page.keyboard.press("Home");
   await page.keyboard.press("ArrowDown");
   await expect(page.locator('[data-theme-bench="blueprint"]')).toBeFocused();
   await page.keyboard.press("Enter");
@@ -195,7 +258,7 @@ test("modified shortcuts work while the theme picker has focus", async ({ page }
   await expect(spot).toHaveClass(/\bfilled\b/);
 
   await page.locator("#theme-toggle").click();
-  const selected = page.locator('[data-theme-bench=""]');
+  const selected = page.locator('[data-theme-bench="mat"]');
   await expect(selected).toBeFocused();
 
   await page.keyboard.press("Control+z");
@@ -231,6 +294,8 @@ test("selected theme has a visible contrasting keyboard focus outline", async ({
   test.skip(testInfo.project.name !== "desktop", "keyboard flow is desktop only");
   await openApp(page);
   await page.keyboard.press("h");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Home");
   await page.keyboard.press("Enter");
 
   for (const [index, bench] of ["", "blueprint", "mat"].entries()) {
@@ -319,7 +384,7 @@ test("short landscape keeps the menu scrollable inside the viewport", async ({ p
   expect(hitArea.top).toBeGreaterThanOrEqual(hitArea.menuTop);
   expect(hitArea.bottom).toBeLessThanOrEqual(hitArea.menuBottom);
   await holiday.tap();
-  await expect(holiday).toHaveAttribute("aria-checked", "true");
+  await expect(holiday).toHaveAttribute("aria-checked", "false");
   expect(await page.evaluate(() => window.scrollY)).toBe(initialPageScroll);
 
   await page.setViewportSize({ width: 667, height: 220 });

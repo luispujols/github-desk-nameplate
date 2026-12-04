@@ -941,13 +941,14 @@ function initThemePicker() {
     const theme = currentTheme();
     applyTheme({ ...theme, holiday: !theme.holiday });
   });
-  document.addEventListener("click", (e) => {
+  const closeThemeMenuIfOutside = (e) => {
     if (!el.themeMenu.hidden && !el.themePicker.contains(e.target)) {
       setThemeMenuOpen(false);
     }
-  });
-  // Close when keyboard focus leaves the picker. Taps that blur to <body>
-  // (iOS Safari does not focus tapped buttons) are left to the click handler.
+  };
+  document.addEventListener("pointerdown", closeThemeMenuIfOutside, true);
+  document.addEventListener("click", closeThemeMenuIfOutside);
+  // Taps that leave focus on <body> are handled by outside pointer and click events.
   el.themePicker.addEventListener("focusout", () => {
     setTimeout(() => {
       const active = document.activeElement;
