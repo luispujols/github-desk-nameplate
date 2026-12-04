@@ -285,6 +285,7 @@ const state = {
   textValue: "",
   textSize: "regular", // letter width for the write-a-word tool
   textAlign: "left",
+  textCells: new Set(), // r * cols + c for dots placed by the write-a-word tool
   drawMode: false,
   paintBucket: false,
 };
@@ -465,6 +466,7 @@ function fillConnectedCells(row, col) {
 function setCellValue(r, c, value) {
   if (state.grid[r][c] === value) return false;
   state.grid[r][c] = value;
+  state.textCells.delete(r * cols + c);
   state.lastModified = { row: r, col: c };
   state.arrowStart = null; // a fresh edit resets the arrow-nav start point
   paintCell(r, c);
@@ -1035,6 +1037,7 @@ function onKeyDown(e) {
     e.preventDefault();
     const { row, col } = state.highlight;
     state.grid[row][col] = null;
+    state.textCells.delete(row * cols + col);
     state.lastModified = { row, col };
     paintCell(row, col);
     updateCounts();
@@ -1199,6 +1202,7 @@ function loadSharedDesign() {
   state.plateColor = plateColor;
   state.logoColor = logoColor;
   state.textValue = "";
+  state.textCells = new Set();
 
   for (const key of ["v", "p", "g"]) params.delete(key);
   const query = params.toString();
@@ -1230,6 +1234,7 @@ function loadSharedUndoSnapshot() {
     logoColor:
       typeof data.logo === "string" ? data.logo : CONFIG.defaultLogoColor,
     textValue: typeof data.text === "string" ? data.text : "",
+    textCells: [...validTextCells(data.textCells)].sort((a, b) => a - b),
   });
   return true;
 }
@@ -1289,6 +1294,7 @@ function save(overrides = {}) {
         text: state.textValue,
         textSize: state.textSize,
         textAlign: state.textAlign,
+        textCells: [...state.textCells],
         zooms: state.zooms,
         ...overrides,
       })
@@ -1314,6 +1320,7 @@ function load() {
   if (typeof data.plate === "string") state.plateColor = data.plate;
   if (typeof data.logo === "string") state.logoColor = data.logo;
   if (typeof data.text === "string") state.textValue = data.text;
+  state.textCells = validTextCells(data.textCells);
   if (data.zooms && typeof data.zooms === "object") {
     state.zooms.portrait = validZoom(
       data.zooms.portrait,
@@ -1342,7 +1349,15 @@ function captureHistoryState() {
     plateColor: state.plateColor,
     logoColor: state.logoColor,
     textValue: state.textValue,
+    textCells: [...state.textCells].sort((a, b) => a - b),
   };
+}
+
+function validTextCells(value) {
+  if (!Array.isArray(value)) return new Set();
+  return new Set(
+    value.filter((i) => Number.isInteger(i) && i >= 0 && i < rows * cols)
+  );
 }
 
 function historyStateKey(snapshot) {
@@ -1377,6 +1392,7 @@ function restoreHistoryState(snapshot) {
   state.plateColor = snapshot.plateColor;
   state.logoColor = snapshot.logoColor;
   state.textValue = snapshot.textValue;
+  state.textCells = validTextCells(snapshot.textCells);
   el.textInput.value = state.textValue;
   state.highlight = null;
   state.lastModified = null;
@@ -1417,6 +1433,7 @@ function clearAll() {
   if (!confirm("Clear all dots?")) return;
   resetZoomHint();
   state.grid = Array.from({ length: rows }, () => Array(cols).fill(null));
+  state.textCells = new Set();
   state.lastModified = null;
   state.arrowStart = null;
   state.highlight = null;
@@ -1434,6 +1451,12 @@ function shiftColumns(delta) {
     for (let c = 0; c < cols; c++) next[c] = row[(c - delta + cols) % cols];
     return next;
   });
+  state.textCells = new Set(
+    [...state.textCells].map((i) => {
+      const r = Math.floor(i / cols);
+      return r * cols + ((i % cols) + delta + cols) % cols;
+    })
+  );
   // Keep tracked positions (highlight / arrow-nav anchors) on the same dots.
   const shiftPos = (p) =>
     p ? { row: p.row, col: (p.col + delta + cols) % cols } : p;
@@ -1495,17 +1518,30 @@ function addShape(shapeName) {
 /* --------------------------------------------------------------------- */
 /* Write a word (stamp text as dots)                                     */
 /* --------------------------------------------------------------------- */
-// Fill the grid with a word rendered in the active color. Letters are included
-// until the next one would overflow the 52 columns, then the visible dots are
-// aligned within the plate.
+// Write a word in the active color after any existing dots (emoji, shapes,
+// drawings). Dots from the previous word are replaced so typing edits the name
+// instead of stacking copies. Letters are included until the next one would
+// overflow the free space, then the word is aligned within that space.
 function applyText(raw) {
   const F = window.NameplateFont;
   if (!F) return;
   const word = String(raw == null ? "" : raw);
   if (!word) return; // nothing typed — leave the current design alone
 
-  // Writing a word replaces the current dots so the result is predictable.
-  state.grid = Array.from({ length: rows }, () => Array(cols).fill(null));
+  for (const i of state.textCells) state.grid[Math.floor(i / cols)][i % cols] = null;
+  state.textCells = new Set();
+
+  let rightmost = -1;
+  for (let r = 0; r < rows; r++) {
+    for (let c = cols - 1; c > rightmost; c--) {
+      if (state.grid[r][c] !== null) {
+        rightmost = c;
+        break;
+      }
+    }
+  }
+  const areaStart = rightmost < 0 ? 0 : rightmost + 2; // one blank column gap
+  const areaWidth = Math.max(0, cols - areaStart);
 
   const textColumns = [];
   for (const ch of word) {
@@ -1513,7 +1549,7 @@ function applyText(raw) {
     const w = glyph.length;
     if (w === 0) continue; // unsupported character — skip it
     const spacer = textColumns.length ? 1 : 0;
-    if (textColumns.length + spacer + w > cols) break;
+    if (textColumns.length + spacer + w > areaWidth) break;
     if (spacer) textColumns.push(Array(rows).fill(false));
     textColumns.push(...glyph);
   }
@@ -1525,9 +1561,9 @@ function applyText(raw) {
     const first = filledColumns[0];
     const last = filledColumns[filledColumns.length - 1];
     const visibleWidth = last - first + 1;
-    let visibleStart = 0;
+    let visibleStart = areaStart;
     if (state.textAlign === "center")
-      visibleStart = Math.floor((cols - visibleWidth) / 2);
+      visibleStart = areaStart + Math.floor((areaWidth - visibleWidth) / 2);
     else if (state.textAlign === "right") visibleStart = cols - visibleWidth;
     const offset = visibleStart - first;
 
@@ -1535,8 +1571,10 @@ function applyText(raw) {
       const col = textColumns[tc];
       for (let r = 0; r < rows; r++) {
         const target = offset + tc;
-        if (col[r] && target >= 0 && target < cols)
+        if (col[r] && target >= 0 && target < cols) {
           state.grid[r][target] = state.active;
+          state.textCells.add(r * cols + target);
+        }
       }
     }
   }
