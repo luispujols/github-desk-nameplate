@@ -28,15 +28,17 @@ decorations switch adds string lights, snow, and a garland to any theme. The
 browser remembers the choice between visits when storage is available.
 
 Press <kbd>H</kbd> to move focus to the Theme button. Tab moves between the
-header buttons. Elsewhere, Tab still cycles the selected dot color.
+header buttons. Elsewhere, Tab still cycles the selected dot color. Undo and
+redo shortcuts work while the menu is focused. On short screens, scroll inside
+the menu to reach all options.
 
 ## Run the regression tests
 
 The [Playwright](https://playwright.dev/) suite in [`tests/`](../tests/)
 covers the designer on desktop, mobile portrait, and mobile landscape
 viewports: placing dots, undo and redo, mobile zoom and reset, the one-time
-zoom hint, the Reset button, the theme menu, layout fit, and tap target sizes. It needs
-Node.js 20 or later.
+zoom hint, the Reset button, the theme menu, layout fit, and tap target sizes.
+It needs Node.js 20 or later.
 
 ```sh
 npm install

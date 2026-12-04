@@ -429,6 +429,10 @@ html[data-bench] .theme-option:focus-visible {
   outline-color: var(--bench-focus);
 }
 
+html[data-bench] .theme-option[aria-pressed="true"]:focus-visible {
+  outline-color: var(--tool-active-text);
+}
+
 html[data-bench] .theme-menu hr {
   border-top-color: var(--tray-edge);
 }

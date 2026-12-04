@@ -1,7 +1,21 @@
 const { test, expect } = require("@playwright/test");
-const { press, openApp } = require("./helpers");
+const { press, cell, openApp } = require("./helpers");
 
 const THEME_KEY = "nameplate-theme-v1";
+
+function contrastRatio(first, second) {
+  const luminance = (color) => {
+    const channels = color.match(/\d+/g).slice(0, 3).map((value) => {
+      const channel = Number(value) / 255;
+      return channel <= 0.04045
+        ? channel / 12.92
+        : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+  };
+  const [dark, light] = [luminance(first), luminance(second)].sort((a, b) => a - b);
+  return (light + 0.05) / (dark + 0.05);
+}
 
 test("theme menu switches bench and holiday decorations and remembers them", async ({ page }, testInfo) => {
   await openApp(page);
@@ -92,6 +106,75 @@ test("theme menu works from the keyboard", async ({ page }, testInfo) => {
   await expect(toggle).toBeFocused();
 });
 
+test("modified shortcuts work while the theme picker has focus", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "keyboard flow is desktop only");
+  await openApp(page);
+  const spot = cell(page, 2, 5);
+  await spot.click();
+  await expect(spot).toHaveClass(/\bfilled\b/);
+
+  await page.locator("#theme-toggle").click();
+  const selected = page.locator('[data-theme-bench=""]');
+  await expect(selected).toBeFocused();
+
+  await page.keyboard.press("Control+z");
+  await expect(spot).not.toHaveClass(/\bfilled\b/);
+  await page.keyboard.press("Control+y");
+  await expect(spot).toHaveClass(/\bfilled\b/);
+  await page.keyboard.press("Meta+z");
+  await expect(spot).not.toHaveClass(/\bfilled\b/);
+  await page.keyboard.press("Meta+Shift+z");
+  await expect(spot).toHaveClass(/\bfilled\b/);
+  await expect(page.locator("#theme-menu")).toBeVisible();
+  await expect(selected).toBeFocused();
+
+  await page.keyboard.press("End");
+  const holiday = page.locator("#holiday-toggle");
+  await expect(holiday).toBeFocused();
+  for (const modifier of ["altKey", "ctrlKey", "metaKey"]) {
+    const result = await holiday.evaluate((element, key) => {
+      const event = new KeyboardEvent("keydown", {
+        key: "Home",
+        [key]: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      element.dispatchEvent(event);
+      return { prevented: event.defaultPrevented, stillFocused: document.activeElement === element };
+    }, modifier);
+    expect(result).toEqual({ prevented: false, stillFocused: true });
+  }
+});
+
+test("selected theme has a visible contrasting keyboard focus outline", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "keyboard flow is desktop only");
+  await openApp(page);
+  await page.keyboard.press("h");
+  await page.keyboard.press("Enter");
+
+  for (const [index, bench] of ["", "blueprint", "mat"].entries()) {
+    if (index) {
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("Enter");
+    }
+    const option = page.locator(`[data-theme-bench="${bench}"]`);
+    await expect(option).toBeFocused();
+    await expect(option).toHaveAttribute("aria-pressed", "true");
+    const style = await option.evaluate((element) => {
+      const computed = getComputedStyle(element);
+      return {
+        background: computed.backgroundColor,
+        outline: computed.outlineColor,
+        outlineStyle: computed.outlineStyle,
+        outlineWidth: parseFloat(computed.outlineWidth),
+      };
+    });
+    expect(style.outlineStyle).toBe("solid");
+    expect(style.outlineWidth).toBeGreaterThanOrEqual(2);
+    expect(contrastRatio(style.outline, style.background)).toBeGreaterThanOrEqual(3);
+  }
+});
+
 test("theme menu fits on screen with tappable options", async ({ page }, testInfo) => {
   await openApp(page);
   await press(page.locator("#theme-toggle"), testInfo);
@@ -109,4 +192,58 @@ test("theme menu fits on screen with tappable options", async ({ page }, testInf
   expect(boxes.menu.left).toBeGreaterThanOrEqual(0);
   expect(boxes.menu.right).toBeLessThanOrEqual(boxes.viewport.width);
   expect(boxes.menu.bottom).toBeLessThanOrEqual(boxes.viewport.height);
+});
+
+test("short landscape keeps the menu scrollable inside the viewport", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile-landscape", "uses a short touch viewport");
+  await page.setViewportSize({ width: 667, height: 250 });
+  await openApp(page);
+  await page.evaluate(() => window.scrollTo(0, 20));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(20);
+  const toggle = await page.locator("#theme-toggle").boundingBox();
+  await page.touchscreen.tap(toggle.x + toggle.width / 2, toggle.y + toggle.height / 2);
+  const menu = page.locator("#theme-menu");
+  const holiday = page.locator("#holiday-toggle");
+  await expect(menu).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(20);
+
+  const dimensions = async () => menu.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return {
+      bottom: rect.bottom,
+      viewportHeight: window.innerHeight,
+      clientHeight: element.clientHeight,
+      scrollHeight: element.scrollHeight,
+      overflowY: getComputedStyle(element).overflowY,
+    };
+  });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(async () => {
+    const current = await dimensions();
+    return current.bottom - current.viewportHeight;
+  }).toBeLessThanOrEqual(0);
+  const initialPageScroll = await page.evaluate(() => window.scrollY);
+  const size = await dimensions();
+  expect(size.bottom).toBeLessThanOrEqual(size.viewportHeight);
+  expect(size.scrollHeight).toBeGreaterThan(size.clientHeight);
+  expect(size.overflowY).toBe("auto");
+
+  await menu.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  const hitArea = await holiday.evaluate((element) => {
+    const option = element.getBoundingClientRect();
+    const menu = element.parentElement.getBoundingClientRect();
+    return { top: option.top, bottom: option.bottom, height: option.height, menuTop: menu.top, menuBottom: menu.bottom };
+  });
+  expect(hitArea.height).toBeGreaterThanOrEqual(44);
+  expect(hitArea.top).toBeGreaterThanOrEqual(hitArea.menuTop);
+  expect(hitArea.bottom).toBeLessThanOrEqual(hitArea.menuBottom);
+  await holiday.tap();
+  await expect(holiday).toHaveAttribute("aria-checked", "true");
+  expect(await page.evaluate(() => window.scrollY)).toBe(initialPageScroll);
+
+  await page.setViewportSize({ width: 667, height: 220 });
+  await expect.poll(async () => {
+    const current = await dimensions();
+    return current.bottom - current.viewportHeight;
+  }).toBeLessThanOrEqual(0);
 });
