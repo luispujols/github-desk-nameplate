@@ -28,6 +28,7 @@ const CONFIG = {
 /* ===================== end of settings =================================== */
 
 const STORAGE_KEY = "nameplate-planner-v2";
+const SHARED_UNDO_KEY = `${STORAGE_KEY}-shared-undo`;
 // "#" uses the selected color; letters use the palette's shortcut colors.
 const SHAPES = Object.freeze({
   heart: [
@@ -298,6 +299,8 @@ const el = {
   drawMode: document.getElementById("draw-mode"),
   paintBucket: document.getElementById("paint-bucket"),
   plateTheme: document.getElementById("plate-theme"),
+  shareDesign: document.getElementById("share-design"),
+  shareStatus: document.getElementById("share-status"),
   clearAll: document.getElementById("clear-all"),
   shiftLeft: document.getElementById("shift-left"),
   shiftRight: document.getElementById("shift-right"),
@@ -320,6 +323,7 @@ const cellEls = []; // cellEls[r][c] -> button element
 const undoStack = [];
 const redoStack = [];
 let finishPaintingStroke = () => {};
+let sharedUndoReady = false;
 
 function setDrawMode(enabled) {
   finishPaintingStroke();
@@ -1089,6 +1093,161 @@ function applyGridString(g) {
     }
 }
 
+function encodeShareGrid() {
+  const cells = encodeGrid().map((index) =>
+    index === null ? "." : colors[index].key
+  );
+  const runs = [];
+  for (let start = 0; start < cells.length; ) {
+    const value = cells[start];
+    let end = start + 1;
+    while (end < cells.length && cells[end] === value) end++;
+    const count = end - start;
+    runs.push(`${count > 1 ? count : ""}${value}`);
+    start = end;
+  }
+  return runs.join("");
+}
+
+function decodeShareGrid(encoded) {
+  if (typeof encoded !== "string" || !encoded) return null;
+  const colorIndices = new Map(colors.map((color, index) => [color.key, index]));
+  const cells = [];
+  let offset = 0;
+  while (offset < encoded.length) {
+    const countStart = offset;
+    while (offset < encoded.length && /\d/.test(encoded[offset])) offset++;
+    const count =
+      countStart === offset ? 1 : Number(encoded.slice(countStart, offset));
+    if (!Number.isSafeInteger(count) || count < 1) return null;
+    if (offset >= encoded.length) return null;
+
+    const key = encoded[offset++];
+    const value = key === "." ? null : colorIndices.get(key);
+    if (key !== "." && value === undefined) return null;
+    if (count > rows * cols - cells.length) return null;
+    for (let i = 0; i < count; i++) cells.push(value);
+  }
+  return cells.length === rows * cols ? cells : null;
+}
+
+function buildShareUrl() {
+  const url = new URL(location.pathname, location.origin);
+  url.searchParams.set("v", "1");
+  url.searchParams.set(
+    "p",
+    luminance(state.plateColor) < 0.3 ? "k" : "w"
+  );
+  url.searchParams.set("g", encodeShareGrid());
+  return url.href;
+}
+
+function loadSharedDesign() {
+  const params = new URLSearchParams(location.search);
+  if (!params.has("v") || !params.has("p") || !params.has("g")) return false;
+  if (params.get("v") !== "1") return false;
+  const theme = params.get("p");
+  const decoded = decodeShareGrid(params.get("g"));
+  if (!decoded || !["k", "w"].includes(theme)) return false;
+
+  try {
+    const savedDesign =
+      localStorage.getItem(STORAGE_KEY) ||
+      JSON.stringify({
+        g: encodeGrid(),
+        plate: state.plateColor,
+        logo: state.logoColor,
+        text: state.textValue,
+      });
+    localStorage.setItem(SHARED_UNDO_KEY, savedDesign);
+  } catch (error) {
+    console.error("Could not preserve the saved design before sharing.", error);
+  }
+
+  recordHistory();
+  state.grid = Array.from({ length: rows }, (_, row) =>
+    decoded.slice(row * cols, (row + 1) * cols)
+  );
+  state.plateColor = theme === "k" ? "#000000" : "#ffffff";
+  state.logoColor = theme === "k" ? "#ffffff" : "#000000";
+  state.textValue = "";
+  save();
+
+  for (const key of ["v", "p", "g"]) params.delete(key);
+  const query = params.toString();
+  const cleanUrl = `${location.pathname}${query ? `?${query}` : ""}${location.hash}`;
+  history.replaceState(history.state, "", cleanUrl);
+  return true;
+}
+
+function loadSharedUndoSnapshot() {
+  let data;
+  try {
+    const savedDesign = localStorage.getItem(SHARED_UNDO_KEY);
+    if (!savedDesign) return false;
+    data = JSON.parse(savedDesign);
+  } catch (error) {
+    console.error("Could not restore the saved design history.", error);
+    return false;
+  }
+
+  if (!data || typeof data !== "object") return false;
+  const decoded = decodeGrid(data.g);
+  if (!decoded) return false;
+  undoStack.push({
+    grid: Array.from({ length: rows }, (_, row) =>
+      decoded.slice(row * cols, (row + 1) * cols)
+    ),
+    plateColor:
+      typeof data.plate === "string" ? data.plate : CONFIG.defaultPlateColor,
+    logoColor:
+      typeof data.logo === "string" ? data.logo : CONFIG.defaultLogoColor,
+    textValue: typeof data.text === "string" ? data.text : "",
+  });
+  return true;
+}
+
+function clearSharedUndoSnapshot() {
+  try {
+    localStorage.removeItem(SHARED_UNDO_KEY);
+  } catch (error) {
+    console.error("Could not clear the saved design history.", error);
+  }
+}
+
+let shareStatusTimeout = null;
+
+function showShareStatus(message) {
+  el.shareStatus.textContent = message;
+  clearTimeout(shareStatusTimeout);
+  shareStatusTimeout = setTimeout(() => {
+    el.shareStatus.textContent = "";
+  }, 2500);
+}
+
+async function copyShareUrl(url) {
+  try {
+    await navigator.clipboard.writeText(url);
+    showShareStatus("Design link copied.");
+  } catch (error) {
+    console.error("Could not copy design link.", error);
+    showShareStatus("Could not copy link. Check clipboard permissions.");
+  }
+}
+
+async function shareDesign() {
+  const url = buildShareUrl();
+  if (typeof navigator.share === "function") {
+    try {
+      await navigator.share({ title: document.title, url });
+      return;
+    } catch (error) {
+      if (error && error.name === "AbortError") return;
+    }
+  }
+  await copyShareUrl(url);
+}
+
 function save() {
   try {
     localStorage.setItem(
@@ -1151,6 +1310,7 @@ function captureHistoryState() {
     grid: state.grid.map((row) => [...row]),
     plateColor: state.plateColor,
     logoColor: state.logoColor,
+    textValue: state.textValue,
   };
 }
 
@@ -1173,6 +1333,10 @@ function recordHistory() {
   undoStack.push(snapshot);
   if (undoStack.length > HISTORY_LIMIT + 1) undoStack.shift();
   redoStack.length = 0;
+  if (sharedUndoReady) {
+    clearSharedUndoSnapshot();
+    sharedUndoReady = false;
+  }
   updateHistoryButtons();
 }
 
@@ -1181,6 +1345,8 @@ function restoreHistoryState(snapshot) {
   state.active = Math.min(state.active, colors.length - 1);
   state.plateColor = snapshot.plateColor;
   state.logoColor = snapshot.logoColor;
+  state.textValue = snapshot.textValue;
+  el.textInput.value = state.textValue;
   state.highlight = null;
   state.lastModified = null;
   state.arrowStart = null;
@@ -1390,6 +1556,8 @@ function scheduleLayoutFit() {
 
 function init() {
   load();
+  const loadedFromLink = loadSharedDesign();
+  const loadedSharedUndo = !loadedFromLink && loadSharedUndoSnapshot();
   buildGrid();
   buildPalette();
   applyColors();
@@ -1413,6 +1581,7 @@ function init() {
     save();
     recordHistory();
   });
+  el.shareDesign.addEventListener("click", shareDesign);
   el.clearAll.addEventListener("click", clearAll);
   el.shiftLeft.addEventListener("click", () => shiftColumns(-1));
   el.shiftRight.addEventListener("click", () => shiftColumns(1));
@@ -1479,6 +1648,7 @@ function init() {
 
   // Any click deactivates the arrow-navigation highlight.
   document.addEventListener("click", clearHighlight);
+  sharedUndoReady = loadedFromLink || loadedSharedUndo;
 }
 
 init();
