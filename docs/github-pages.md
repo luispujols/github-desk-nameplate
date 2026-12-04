@@ -31,13 +31,26 @@ shortcut selects that color and fills the group. Use Tab and Shift+Tab to move
 between controls. Turning on Draw mode turns the bucket off, and turning on
 the bucket turns Draw mode off.
 
+## Themes
+
+Select **Theme** in the header to change the background. Cutting mat with
+holiday decorations is the default. Original and Blueprint are also available,
+and the plate stays black or white on every background. Use the Holiday
+decorations switch to add or remove string lights, snow, and a garland. The
+browser remembers the choice between visits when storage is available.
+
+Press <kbd>H</kbd> to move focus to the Theme button. Tab moves between
+controls. Undo and redo shortcuts work while the menu is focused. On short
+screens, scroll inside the menu to reach all options.
+
 ## Run the regression tests
 
 The [Playwright](https://playwright.dev/) suite in [`tests/`](../tests/)
 covers the designer on desktop, mobile portrait, and mobile landscape
-viewports: placing dots, undo and redo, mobile zoom and reset, the one-time
-zoom hint, the Reset button, layout fit, and tap target sizes. It needs
-Node.js 20 or later.
+viewports: placing dots, Draw mode, Paint bucket, undo and redo, mobile zoom
+and reset, the one-time zoom hint, the Reset button, the theme menu, layout
+fit, and tap target sizes.
+It needs Node.js 20 or later.
 
 ```sh
 npm install

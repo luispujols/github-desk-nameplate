@@ -125,6 +125,7 @@ test("buttons are large enough to tap", async ({ page }) => {
   const selectors = [
     "#plate-theme",
     "#clear-all",
+    "#theme-toggle",
     "#shift-left",
     "#shift-right",
     "#undo",

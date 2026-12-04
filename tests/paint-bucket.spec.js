@@ -208,27 +208,106 @@ test("bucket and mobile Draw modes stay exclusive", async ({ page }, testInfo) =
   await expect(drawMode).toHaveAttribute("aria-pressed", "false");
 });
 
-test("paint bucket stays tappable on a narrow phone", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 740 });
+test("paint bucket stays tappable on a narrow phone across themes", async ({ page }, testInfo) => {
   await openApp(page);
 
-  const controls = await page.locator(".shape-tools button").evaluateAll((buttons) =>
-    buttons.map((button) => {
-      const rect = button.getBoundingClientRect();
-      return {
-        name: button.id || button.getAttribute("aria-label"),
-        width: rect.width,
-        height: rect.height,
-        left: rect.left,
-        right: rect.right,
-      };
-    })
-  );
-  expect(controls.length).toBeGreaterThan(0);
-  for (const control of controls) {
-    expect(control.width, `${control.name} width`).toBeGreaterThanOrEqual(44);
-    expect(control.height, `${control.name} height`).toBeGreaterThanOrEqual(44);
-    expect(control.left, `${control.name} left edge`).toBeGreaterThanOrEqual(0);
-    expect(control.right, `${control.name} right edge`).toBeLessThanOrEqual(320);
+  for (const width of [320, 361, 375, 378, 390]) {
+    await page.setViewportSize({ width, height: 740 });
+    for (const name of ["Original", "Blueprint", "Cutting mat"]) {
+      await press(page.locator("#theme-toggle"), testInfo);
+      await press(page.getByRole("button", { name, exact: true }), testInfo);
+      await press(page.locator("#theme-toggle"), testInfo);
+
+      const { controls, tray } = await page.evaluate(() => {
+        const element = document.querySelector(".toolbar");
+        const tray = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        return {
+          tray: {
+            left: tray.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft),
+            right: tray.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight),
+          },
+          controls: [...document.querySelectorAll(".shape-tools button")].map((button) => {
+            const rect = button.getBoundingClientRect();
+            return {
+              name: button.id || button.getAttribute("aria-label"),
+              width: rect.width,
+              height: rect.height,
+              left: rect.left,
+              right: rect.right,
+            };
+          }),
+        };
+      });
+      expect(controls.length).toBeGreaterThan(0);
+      for (const control of controls) {
+        const label = `${width}px ${name}: ${control.name}`;
+        expect(control.width, `${label} width`).toBeGreaterThanOrEqual(44);
+        expect(control.height, `${label} height`).toBeGreaterThanOrEqual(44);
+        expect(control.left, `${label} left edge`).toBeGreaterThanOrEqual(0);
+        expect(control.right, `${label} right edge`).toBeLessThanOrEqual(width);
+        expect(control.left, `${label} tray left edge`).toBeGreaterThanOrEqual(tray.left);
+        expect(control.right, `${label} tray right edge`).toBeLessThanOrEqual(tray.right);
+      }
+    }
+  }
+});
+
+test("workbench controls stay compact and tappable in landscape", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile-landscape", "uses landscape touch viewports");
+  await openApp(page);
+
+  const viewports = [
+    { width: 360, height: 250, rows: 2 },
+    { width: 480, height: 320, rows: 1 },
+    { width: 568, height: 360, rows: 1 },
+    { width: 667, height: 360, rows: 1 },
+    { width: 720, height: 360, rows: 1 },
+    { width: 844, height: 390, rows: 1 },
+  ];
+  for (const { width, height, rows } of viewports) {
+    await page.setViewportSize({ width, height });
+    for (const name of ["Blueprint", "Cutting mat"]) {
+      await press(page.locator("#theme-toggle"), testInfo);
+      await press(page.getByRole("button", { name, exact: true }), testInfo);
+      await press(page.locator("#theme-toggle"), testInfo);
+
+      const layout = await page.evaluate(() => {
+        const trayElement = document.querySelector(".toolbar");
+        const tray = trayElement.getBoundingClientRect();
+        const trayStyle = getComputedStyle(trayElement);
+        const group = document.querySelector(".shape-tools").getBoundingClientRect();
+        const zoom = document.querySelector(".zoom-control").getBoundingClientRect();
+        const buttons = [...document.querySelectorAll(".shape-tools button")].map((button) => {
+          const rect = button.getBoundingClientRect();
+          return { top: rect.top, width: rect.width, height: rect.height, left: rect.left, right: rect.right };
+        });
+        return {
+          tray: {
+            left: tray.left + parseFloat(trayStyle.borderLeftWidth) + parseFloat(trayStyle.paddingLeft),
+            right: tray.right - parseFloat(trayStyle.borderRightWidth) - parseFloat(trayStyle.paddingRight),
+          },
+          group: { top: group.top, right: group.right, bottom: group.bottom },
+          zoom: { top: zoom.top, left: zoom.left },
+          rows: [...new Set(buttons.map((button) => Math.round(button.top)))],
+          buttons,
+        };
+      });
+
+      expect(layout.rows, `${width}px ${name} rows`).toHaveLength(rows);
+      expect(layout.buttons).toHaveLength(7);
+      for (const button of layout.buttons) {
+        expect(button.width).toBeGreaterThanOrEqual(44);
+        expect(button.height).toBeGreaterThanOrEqual(44);
+        expect(button.left).toBeGreaterThanOrEqual(layout.tray.left);
+        expect(button.right).toBeLessThanOrEqual(layout.tray.right);
+      }
+      if (width <= 662) {
+        expect(layout.zoom.top).toBeGreaterThanOrEqual(layout.group.bottom);
+      } else {
+        expect(Math.abs(layout.zoom.top - layout.group.top)).toBeLessThan(1);
+        expect(layout.group.right).toBeLessThanOrEqual(layout.zoom.left);
+      }
+    }
   }
 });
