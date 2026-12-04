@@ -119,6 +119,11 @@ function validZoom(value, fallback) {
 }
 
 const { rows, cols, colors } = CONFIG;
+const CONTRIBUTION_COLOR_INDICES = ["Grass Green", "Bambu Green", "Mistletoe Green"]
+  .map((label) => colors.findIndex((color) => color.label === label));
+if (CONTRIBUTION_COLOR_INDICES.some((index) => index < 0)) {
+  throw new Error("Contribution mode requires all three green palette colors.");
+}
 
 function getNameplateMetrics(cell, { showLogo = true } = {}) {
   const gap = cell * NAMEPLATE_LAYOUT.gapRatio;
@@ -288,6 +293,7 @@ const state = {
   textCells: new Set(), // r * cols + c for dots placed by the write-a-word tool
   drawMode: false,
   paintBucket: false,
+  contributionMode: false,
 };
 
 // DOM references
@@ -299,6 +305,7 @@ const el = {
   stage: document.getElementById("stage"),
   drawMode: document.getElementById("draw-mode"),
   paintBucket: document.getElementById("paint-bucket"),
+  contributionSwatch: null,
   plateTheme: document.getElementById("plate-theme"),
   shareDesign: document.getElementById("share-design"),
   shareStatus: document.getElementById("share-status"),
@@ -332,6 +339,11 @@ function setDrawMode(enabled) {
   if (state.drawMode) {
     state.paintBucket = false;
     el.paintBucket?.setAttribute("aria-pressed", "false");
+    if (state.contributionMode) {
+      state.contributionMode = false;
+      updatePaletteSelection();
+      save();
+    }
   }
   el.drawMode?.setAttribute("aria-pressed", String(state.drawMode));
   el.stage.classList.toggle("is-draw-mode", state.drawMode);
@@ -341,6 +353,40 @@ function setPaintBucket(enabled) {
   setDrawMode(false);
   state.paintBucket = enabled;
   el.paintBucket?.setAttribute("aria-pressed", String(enabled));
+  if (!enabled && state.contributionMode) {
+    state.contributionMode = false;
+    updatePaletteSelection();
+    save();
+  }
+}
+
+function setContributionMode(enabled) {
+  state.contributionMode = enabled;
+  if (enabled) {
+    setDrawMode(false);
+    state.paintBucket = true;
+    el.paintBucket?.setAttribute("aria-pressed", "true");
+  } else {
+    setPaintBucket(false);
+  }
+  updatePaletteSelection();
+  save();
+}
+
+function updatePaletteSelection() {
+  el.contributionSwatch?.setAttribute(
+    "aria-pressed",
+    String(state.contributionMode)
+  );
+  document.querySelectorAll(".swatch[data-index]").forEach((swatch) => {
+    swatch.setAttribute(
+      "aria-pressed",
+      String(
+        !state.contributionMode &&
+          Number(swatch.dataset.index) === state.active
+      )
+    );
+  });
 }
 
 /* --------------------------------------------------------------------- */
@@ -389,6 +435,32 @@ function buildPalette() {
     wrap.appendChild(btn);
     el.palette.appendChild(wrap);
   });
+
+  const contributionWrap = document.createElement("span");
+  contributionWrap.className = "swatch-wrap";
+  const contribution = document.createElement("button");
+  contribution.type = "button";
+  contribution.className = "swatch contribution-swatch";
+  contribution.dataset.tip = "Contribution greens";
+  contribution.setAttribute("aria-label", "Contribution greens");
+  contribution.setAttribute("aria-pressed", String(state.contributionMode));
+  contribution.setAttribute("aria-controls", "stage");
+  const mark = document.createElement("span");
+  mark.className = "contribution-mark";
+  mark.setAttribute("aria-hidden", "true");
+  [0, 1, 2, 0].forEach((colorOffset) => {
+    const dot = document.createElement("span");
+    dot.style.backgroundColor =
+      colors[CONTRIBUTION_COLOR_INDICES[colorOffset]].color;
+    mark.appendChild(dot);
+  });
+  contribution.appendChild(mark);
+  contribution.addEventListener("click", () =>
+    setContributionMode(!state.contributionMode)
+  );
+  contributionWrap.appendChild(contribution);
+  el.palette.appendChild(contributionWrap);
+  el.contributionSwatch = contribution;
 }
 
 // Relative brightness (0–1) of a hex color.
@@ -411,9 +483,8 @@ function textColorFor(hex) {
 /* --------------------------------------------------------------------- */
 function setActive(i) {
   state.active = i;
-  document.querySelectorAll(".swatch").forEach((s) => {
-    s.setAttribute("aria-pressed", String(Number(s.dataset.index) === i));
-  });
+  state.contributionMode = false;
+  updatePaletteSelection();
   save();
 }
 
@@ -436,20 +507,37 @@ function activateCell(row, col) {
 }
 
 function fillConnectedCells(row, col) {
-  if (state.grid[row][col] === null) return;
+  const fillEmpty = state.grid[row][col] === null;
+  if (fillEmpty && !state.contributionMode) return;
   const pending = [{ row, col }];
   const visited = new Set([row * cols + col]);
   let changed = false;
   while (pending.length) {
     const cell = pending.pop();
-    changed = setCellValue(cell.row, cell.col, state.active) || changed;
+    const currentValue = state.grid[cell.row][cell.col];
+    let fillValue = state.active;
+    if (state.contributionMode) {
+      const currentOffset = CONTRIBUTION_COLOR_INDICES.indexOf(currentValue);
+      const choiceCount =
+        currentOffset === -1 ? CONTRIBUTION_COLOR_INDICES.length : 2;
+      const choice = Math.floor(Math.random() * choiceCount);
+      const colorOffset =
+        currentOffset === -1
+          ? choice
+          : (currentOffset + choice + 1) % CONTRIBUTION_COLOR_INDICES.length;
+      fillValue = CONTRIBUTION_COLOR_INDICES[colorOffset];
+    }
+    changed = setCellValue(cell.row, cell.col, fillValue) || changed;
     for (let dr = -1; dr <= 1; dr++) {
       for (let dc = -1; dc <= 1; dc++) {
+        if (fillEmpty && Math.abs(dr) + Math.abs(dc) !== 1) continue;
         const r = cell.row + dr;
         const c = cell.col + dc;
         if (r < 0 || r >= rows || c < 0 || c >= cols) continue;
         const key = r * cols + c;
-        if (visited.has(key) || state.grid[r][c] === null) continue;
+        if (visited.has(key)) continue;
+        if (fillEmpty ? state.grid[r][c] !== null : state.grid[r][c] === null)
+          continue;
         visited.add(key);
         pending.push({ row: r, col: c });
       }
@@ -1177,7 +1265,13 @@ function loadSharedDesign() {
 
   const plateColor = theme === "k" ? "#000000" : "#ffffff";
   const logoColor = theme === "k" ? "#ffffff" : "#000000";
-  if (!save({ g: decoded, plate: plateColor, logo: logoColor, text: "" })) {
+  if (!save({
+    g: decoded,
+    plate: plateColor,
+    logo: logoColor,
+    text: "",
+    contributionMode: false,
+  })) {
     console.error("Could not save the shared design.");
     try {
       if (previousUndoSnapshot === null) {
@@ -1203,6 +1297,7 @@ function loadSharedDesign() {
   state.logoColor = logoColor;
   state.textValue = "";
   state.textCells = new Set();
+  state.contributionMode = false;
 
   for (const key of ["v", "p", "g"]) params.delete(key);
   const query = params.toString();
@@ -1289,6 +1384,7 @@ function save(overrides = {}) {
       JSON.stringify({
         g: encodeGrid(),
         active: state.active,
+        contributionMode: state.contributionMode,
         plate: state.plateColor,
         logo: state.logoColor,
         text: state.textValue,
@@ -1317,6 +1413,7 @@ function load() {
   applyGridString(data.g);
   if (typeof data.active === "number" && data.active < colors.length)
     state.active = data.active;
+  state.contributionMode = data.contributionMode === true;
   if (typeof data.plate === "string") state.plateColor = data.plate;
   if (typeof data.logo === "string") state.logoColor = data.logo;
   if (typeof data.text === "string") state.textValue = data.text;
@@ -1401,7 +1498,7 @@ function restoreHistoryState(snapshot) {
   applyColors();
   repaintAll();
   updateCounts();
-  setActive(state.active);
+  updatePaletteSelection();
   save();
 }
 
@@ -1634,10 +1731,12 @@ function init() {
   fitPlate();
   repaintAll();
   updateCounts();
+  const contributionMode = state.contributionMode;
   setActive(state.active);
+  if (contributionMode) setContributionMode(true);
+  else setPaintBucket(false);
   recordHistory();
   setDrawMode(false);
-  setPaintBucket(false);
   el.drawMode?.addEventListener("click", () => setDrawMode(!state.drawMode));
   el.paintBucket?.addEventListener("click", () =>
     setPaintBucket(!state.paintBucket)

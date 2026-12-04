@@ -799,12 +799,12 @@ main {
 .swatch:not([aria-pressed="true"]) {
   opacity: 0.45;
   filter: saturate(0.9);
-  transform: scale(0.94);
+  transform: none;
 }
 
 .swatch:not([aria-pressed="true"]):hover {
   opacity: 0.8;
-  transform: scale(0.97) translateY(-1px);
+  transform: translateY(-1px);
 }
 
 /* Active color = the picked-up paint: lift it well above the receded row with
@@ -820,6 +820,22 @@ main {
   font-variant-numeric: tabular-nums;
   font-size: 0.95rem;
   line-height: 1;
+}
+
+.contribution-swatch {
+  background: var(--panel);
+}
+
+.contribution-mark {
+  display: grid;
+  grid-template-columns: repeat(2, 9px);
+  gap: 3px;
+}
+
+.contribution-mark span {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
 }
 
 /* Immediate hover tooltip (no delay). */
