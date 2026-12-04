@@ -1162,16 +1162,31 @@ function loadSharedDesign() {
     localStorage.setItem(SHARED_UNDO_KEY, savedDesign);
   } catch (error) {
     console.error("Could not preserve the saved design before sharing.", error);
+    showShareStatus(
+      "Could not open shared design. Check browser storage, then reload.",
+      10000
+    );
+    return null;
+  }
+
+  const plateColor = theme === "k" ? "#000000" : "#ffffff";
+  const logoColor = theme === "k" ? "#ffffff" : "#000000";
+  if (!save({ g: decoded, plate: plateColor, logo: logoColor, text: "" })) {
+    console.error("Could not save the shared design.");
+    showShareStatus(
+      "Could not open shared design. Check browser storage, then reload.",
+      10000
+    );
+    return null;
   }
 
   recordHistory();
   state.grid = Array.from({ length: rows }, (_, row) =>
     decoded.slice(row * cols, (row + 1) * cols)
   );
-  state.plateColor = theme === "k" ? "#000000" : "#ffffff";
-  state.logoColor = theme === "k" ? "#ffffff" : "#000000";
+  state.plateColor = plateColor;
+  state.logoColor = logoColor;
   state.textValue = "";
-  save();
 
   for (const key of ["v", "p", "g"]) params.delete(key);
   const query = params.toString();
@@ -1217,12 +1232,14 @@ function clearSharedUndoSnapshot() {
 
 let shareStatusTimeout = null;
 
-function showShareStatus(message) {
+function showShareStatus(message, duration = 2500) {
   el.shareStatus.textContent = message;
   clearTimeout(shareStatusTimeout);
-  shareStatusTimeout = setTimeout(() => {
-    el.shareStatus.textContent = "";
-  }, 2500);
+  if (duration > 0) {
+    shareStatusTimeout = setTimeout(() => {
+      el.shareStatus.textContent = "";
+    }, duration);
+  }
 }
 
 async function copyShareUrl(url) {
@@ -1248,7 +1265,7 @@ async function shareDesign() {
   await copyShareUrl(url);
 }
 
-function save() {
+function save(overrides = {}) {
   try {
     localStorage.setItem(
       STORAGE_KEY,
@@ -1261,10 +1278,12 @@ function save() {
         textSize: state.textSize,
         textAlign: state.textAlign,
         zooms: state.zooms,
+        ...overrides,
       })
     );
+    return true;
   } catch (_) {
-    /* storage unavailable — ignore */
+    return false;
   }
 }
 
@@ -1556,8 +1575,9 @@ function scheduleLayoutFit() {
 
 function init() {
   load();
-  const loadedFromLink = loadSharedDesign();
-  const loadedSharedUndo = !loadedFromLink && loadSharedUndoSnapshot();
+  const shareLoad = loadSharedDesign();
+  const loadedFromLink = shareLoad === true;
+  const loadedSharedUndo = shareLoad === false && loadSharedUndoSnapshot();
   buildGrid();
   buildPalette();
   applyColors();

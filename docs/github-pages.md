@@ -26,6 +26,8 @@ the grid and plate theme in versioned query parameters. Opening a valid link
 loads that design and removes the parameters from the address bar. Undo restores
 the design that was open before the link, including after a reload if you have
 not edited the shared design.
+If the browser cannot save the backup, the editor keeps the current design.
+Check browser storage and reload the link to try again.
 
 ## Paint bucket
 
