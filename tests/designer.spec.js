@@ -27,8 +27,11 @@ test("layout fits the viewport", async ({ page }, testInfo) => {
     innerHeight: window.innerHeight,
     innerWidth: window.innerWidth,
     stageBottom: document.getElementById("stage").getBoundingClientRect().bottom,
+    bucket: document.getElementById("paint-bucket").getBoundingClientRect().toJSON(),
   }));
   expect(size.scrollWidth).toBeLessThanOrEqual(size.innerWidth);
+  expect(size.bucket.left).toBeGreaterThanOrEqual(0);
+  expect(size.bucket.right).toBeLessThanOrEqual(size.innerWidth);
   // The whole grid is on screen at load in every orientation.
   expect(size.stageBottom).toBeLessThanOrEqual(size.innerHeight);
   // Mobile landscape is too short for every toolbar row, so only it may scroll.
@@ -123,10 +126,12 @@ test("buttons are large enough to tap", async ({ page }) => {
     "#plate-theme",
     "#share-design",
     "#clear-all",
+    "#theme-toggle",
     "#shift-left",
     "#shift-right",
     "#undo",
     "#redo",
+    "#paint-bucket",
     ".shape-btn",
     ".swatch",
     ".size-btn",

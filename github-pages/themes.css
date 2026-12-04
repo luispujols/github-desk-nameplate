@@ -1,0 +1,477 @@
+/* Workbench themes, chosen from the Theme menu in the header.
+   Overlay for styles.css: <html data-bench="blueprint|mat">. No attribute keeps the original look.
+   Colors come from the GitHub Brand Toolkit (brand.github.com/foundations/color).
+   The plate keeps its own black/white colors; only the bench and tool tray change. */
+
+html[data-bench] {
+  --bench-bg: #002f7a;
+  --bench-line: rgba(255, 255, 255, 0.1);
+  --bench-line-major: rgba(255, 255, 255, 0.2);
+  --bench-art: none;
+  --bench-lamp: rgba(255, 255, 255, 0.14);
+  --tray-bg: #f2f5f3;
+  --tray-edge: #b6bfb8;
+  --tray-shadow: 0 2px 0 rgba(0, 0, 0, 0.25), 0 14px 28px rgba(0, 0, 0, 0.35);
+  --tool-bg: #ffffff;
+  --tool-border: #b6bfb8;
+  --tool-text: #101411;
+  --tool-muted: #232925;
+  --tool-active-bg: #101411;
+  --tool-active-text: #ffffff;
+  --tool-focus: #0040a7;
+  --bench-focus: #8dd6ff;
+  --danger: #ffaba8;
+}
+
+/* A. Blueprint: Blue 6 drafting sheet, Blue 1 linework, Blue 7 tray. */
+html[data-bench="blueprint"] {
+  --bench-bg: #0040a7;
+  --bench-line: rgba(141, 214, 255, 0.14);
+  --bench-line-major: rgba(141, 214, 255, 0.28);
+  --bench-art: url("blueprint-linework.svg");
+  --bench-lamp: rgba(141, 214, 255, 0.22);
+  --tray-bg: #002f7a;
+  --tray-edge: rgba(141, 214, 255, 0.45);
+  --tool-bg: #0040a7;
+  --tool-border: #8dd6ff;
+  --tool-text: #ffffff;
+  --tool-muted: #8dd6ff;
+  --tool-active-bg: #8dd6ff;
+  --tool-active-text: #002f7a;
+  --tool-focus: #8dd6ff;
+  --danger: #ffaba8;
+}
+
+/* B. Cutting mat: Green 6 self-healing mat, Green 3 rulings, GitHub Green accent. */
+html[data-bench="mat"] {
+  --bench-bg: #0a241b;
+  --bench-line: rgba(95, 237, 131, 0.09);
+  --bench-line-major: rgba(95, 237, 131, 0.22);
+  --bench-art: url("mat-rulers.svg");
+  --bench-lamp: rgba(191, 255, 209, 0.13);
+  --tray-bg: #232925;
+  --tray-edge: #909692;
+  --tool-bg: #101411;
+  --tool-border: #909692;
+  --tool-text: #f2f5f3;
+  --tool-muted: #b6bfb8;
+  --tool-active-bg: #f2f5f3;
+  --tool-active-text: #101411;
+  --tool-focus: #5fed83;
+  --bench-focus: #5fed83;
+  --danger: #ffaba8;
+}
+
+/* Bench surface --------------------------------------------------------- */
+html[data-bench] body {
+  background-color: var(--bench-bg);
+  background-image:
+    linear-gradient(var(--bench-line-major) 1px, transparent 1px),
+    linear-gradient(90deg, var(--bench-line-major) 1px, transparent 1px),
+    linear-gradient(var(--bench-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--bench-line) 1px, transparent 1px);
+  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+  color: var(--tool-text);
+  min-height: 100vh;
+  position: relative;
+}
+
+html[data-bench] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: var(--bench-art) center / cover no-repeat;
+  z-index: 0;
+}
+
+html[data-bench="mat"] body::before {
+  background-position: top left;
+  background-size: 1600px 900px;
+  -webkit-mask: linear-gradient(to bottom, transparent, #000 120px);
+  mask: linear-gradient(to bottom, transparent, #000 120px);
+}
+
+html[data-bench] .app-header,
+html[data-bench] main {
+  position: relative;
+  z-index: 1;
+}
+
+html[data-bench] .app-header {
+  z-index: 2;
+}
+
+/* Work light: a pool of light under the plate so either plate color lifts off the bench. */
+html[data-bench] .stage-wrap {
+  background: radial-gradient(ellipse 62% 75% at 50% 42%, var(--bench-lamp), transparent 72%);
+}
+
+/* Plate as the workpiece: machined edge + clamped shadow, for black and white plates. */
+html[data-bench] .stage .nameplate {
+  box-shadow:
+    0 0 0 calc(var(--nameplate-line) * 2) #909692,
+    0 0 0 calc(var(--nameplate-line) * 4) rgba(0, 0, 0, 0.6),
+    0 calc(var(--nameplate-cell) * 0.8) calc(var(--nameplate-cell) * 1.6) rgba(0, 0, 0, 0.55),
+    inset 0 var(--nameplate-line) 0 rgba(255, 255, 255, 0.12);
+}
+
+/* Header actions -------------------------------------------------------- */
+html[data-bench] .header-action {
+  background: var(--tray-bg);
+  border-color: var(--tray-edge);
+  color: var(--tool-text);
+  box-shadow: var(--tray-shadow);
+}
+
+html[data-bench] .header-action:hover {
+  border-color: var(--tool-focus);
+}
+
+html[data-bench] .header-reset {
+  color: var(--danger);
+}
+
+html[data-bench] .header-action:focus-visible {
+  outline: 3px solid var(--bench-focus);
+  outline-offset: 3px;
+}
+
+/* Tool tray ------------------------------------------------------------- */
+html[data-bench] .toolbar {
+  margin-top: -26px;
+  padding: 14px 16px;
+  /* 85% so the bench texture reads through; buttons stay opaque for contrast. */
+  background: color-mix(in srgb, var(--tray-bg) 85%, transparent);
+  border: 1px solid var(--tray-edge);
+  border-radius: 14px;
+  box-shadow: var(--tray-shadow);
+}
+
+html[data-bench] :is(.btn, .zoom-btn, .draw-mode-btn, .shape-btn, .history-btn, .text-tool-input, .text-size, .text-align) {
+  background: var(--tool-bg);
+  border-color: var(--tool-border);
+  color: var(--tool-text);
+}
+
+html[data-bench] :is(.btn-ghost, .size-btn, .align-btn, .zoom-label) {
+  color: var(--tool-muted);
+}
+
+html[data-bench] :is(.size-btn + .size-btn, .align-btn + .align-btn) {
+  border-left-color: var(--tool-border);
+}
+
+html[data-bench] :is(.size-btn, .align-btn, .draw-mode-btn)[aria-pressed="true"] {
+  background: var(--tool-active-bg);
+  border-color: var(--tool-active-bg);
+  color: var(--tool-active-text);
+}
+
+html[data-bench] .draw-mode-btn[aria-pressed="true"] {
+  background: #0fbf3e;
+  border-color: #0fbf3e;
+  color: #101411;
+}
+
+html[data-bench] :is(.size-btn, .align-btn):not([aria-pressed="true"]):hover {
+  background: var(--tool-border);
+  color: #101411;
+}
+
+html[data-bench] .zoom-label.is-off {
+  border-color: var(--tool-focus);
+  background: var(--tool-bg);
+  color: var(--tool-text);
+}
+
+html[data-bench] .zoom-label.is-off:is(:hover, :active) {
+  background: var(--tool-active-bg);
+  color: var(--tool-active-text);
+}
+
+html[data-bench] .text-tool-input::placeholder {
+  color: var(--tool-muted);
+  opacity: 1;
+}
+
+html[data-bench] .text-tool-input:focus {
+  border-color: var(--tool-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tool-focus) 35%, transparent);
+}
+
+/* Stamps keep a near-black face on every bench so Copilot's purple and green eyes stay legible. */
+html[data-bench] .shape-btn,
+html[data-bench] .shape-btn:hover {
+  background: #101411;
+}
+
+/* Die-cut sticker rim so Mona's near-black ears separate from the dark stamp face. */
+html[data-bench] .shape-btn[data-shape="mona"] img {
+  filter:
+    drop-shadow(1px 0 0 #f2f5f3)
+    drop-shadow(-1px 0 0 #f2f5f3)
+    drop-shadow(0 1px 0 #f2f5f3)
+    drop-shadow(0 -1px 0 #f2f5f3);
+}
+
+html[data-bench] .shape-btn:hover {
+  border-color: var(--tool-focus);
+}
+
+html[data-bench] .history-btn:not(:disabled):hover {
+  background: var(--tool-bg);
+  border-color: var(--tool-focus);
+}
+
+html[data-bench] .paint-bucket-btn[aria-pressed="true"],
+html[data-bench] .paint-bucket-btn[aria-pressed="true"]:hover {
+  background: var(--tool-active-bg);
+  border-color: var(--tool-active-bg);
+  color: var(--tool-active-text);
+}
+
+html[data-bench] :is(.btn, .shape-btn, .history-btn, .zoom-btn, .draw-mode-btn, .size-btn, .align-btn, .zoom-label, .swatch):focus-visible {
+  outline: 3px solid var(--tool-focus);
+  outline-offset: 2px;
+}
+
+html[data-bench] .history-btn:disabled {
+  opacity: 0.55;
+}
+
+/* Swatches are paint pots: keep the dot colors, rim them in tray tones. */
+html[data-bench] .swatch {
+  border-color: var(--tool-border);
+}
+
+html[data-bench] .swatch:not([aria-pressed="true"]) {
+  opacity: 1;
+  filter: none;
+}
+
+html[data-bench] .swatch:not([aria-pressed="true"]):hover {
+  border-color: var(--tool-text);
+  box-shadow: 0 0 0 2px var(--tool-focus);
+}
+
+html[data-bench] .swatch[aria-pressed="true"] {
+  border: 2px solid var(--tool-text);
+  box-shadow: 0 0 0 3px var(--tray-bg), 0 10px 22px rgba(0, 0, 0, 0.45);
+}
+
+@media (max-width: 520px) {
+  html[data-bench] .toolbar {
+    margin-top: -30px;
+    padding: 10px;
+    border-radius: 12px;
+  }
+}
+
+@media (max-width: 377px) {
+  html[data-bench] .shape-tools {
+    grid-template-columns: repeat(4, minmax(44px, 1fr));
+  }
+}
+
+/* Mobile landscape: tray hugs the plate to keep vertical whitespace minimal. */
+@media (max-height: 500px) and (orientation: landscape) {
+  html[data-bench] body {
+    padding-bottom: 8px;
+  }
+
+  html[data-bench] .app-header {
+    padding-top: 4px;
+  }
+
+  html[data-bench] .toolbar {
+    margin-top: -36px;
+    padding: 8px;
+    gap: 8px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  html[data-bench] :is(.toolbar-colors, .toolbar-text) {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  html[data-bench] .shape-tools {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(44px, 1fr));
+    gap: 2px;
+    width: 100%;
+    max-width: 412px;
+    justify-self: center;
+  }
+
+  html[data-bench] :is(.shape-btn, .history-btn) {
+    width: 100%;
+  }
+
+  html[data-bench] .swatch[aria-pressed="true"] {
+    transform: none;
+  }
+
+  /* All 14 paint pots on one row: 44px targets kept, only the gaps shrink. */
+  html[data-bench] .toolbar-colors,
+  html[data-bench] .palette {
+    gap: 4px;
+  }
+
+  html[data-bench] .palette {
+    max-width: none;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) and (max-width: 662px) {
+  html[data-bench] :is(.shape-tools, .zoom-control) {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) and (max-width: 361px) {
+  html[data-bench] .shape-tools {
+    grid-template-columns: repeat(4, minmax(44px, 1fr));
+  }
+}
+
+/*
+  Holiday layer: set <html data-holiday>. Works on every theme, including the original look.
+  Every decoration is pointer-events: none and paints behind the plate and the tool tray,
+  so tap targets and plate contrast are unchanged. Motion stops under prefers-reduced-motion.
+*/
+
+/* Keep the page content above the decorations on the original look too. */
+html[data-holiday] .app-header,
+html[data-holiday] main {
+  position: relative;
+  z-index: 1;
+}
+
+html[data-holiday] .app-header {
+  z-index: 2;
+}
+
+/* String lights hung along the top edge of the bench, behind the header pills. */
+html[data-holiday] body::after {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 44px;
+  pointer-events: none;
+  background: url("string-lights.svg") 0 0 / 160px 44px repeat-x;
+  z-index: 0;
+}
+
+/* Falling snow over the bench. A dark rim keeps flakes visible on light backgrounds.
+   The layer is one tile taller than the viewport and moves with transform, so the
+   browser composites it instead of repainting every frame. */
+html[data-holiday]::after {
+  content: "";
+  position: fixed;
+  top: -260px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform;
+  --flake: #ffffff;
+  --flake-rim: rgba(16, 20, 17, 0.3);
+  background-image:
+    radial-gradient(circle at 30px 40px, var(--flake) 0 2px, var(--flake-rim) 2.5px, transparent 3.2px),
+    radial-gradient(circle at 150px 140px, var(--flake) 0 1.5px, var(--flake-rim) 2px, transparent 2.6px),
+    radial-gradient(circle at 90px 210px, var(--flake) 0 2.5px, var(--flake-rim) 3px, transparent 3.8px),
+    radial-gradient(circle at 60px 60px, var(--flake) 0 1.2px, transparent 1.8px),
+    radial-gradient(circle at 200px 20px, var(--flake) 0 1px, transparent 1.6px);
+  background-size: 260px 260px, 260px 260px, 260px 260px, 130px 130px, 260px 260px;
+  opacity: 0.75;
+  animation: holiday-snow 18s linear infinite;
+}
+
+/* 260px is the tile height, so the loop has no visible jump. */
+@keyframes holiday-snow {
+  from { transform: translateY(0); }
+  to { transform: translateY(260px); }
+}
+
+/* Pine garland and ornaments draped from the front edge of the tool tray. */
+html[data-holiday] .toolbar {
+  position: relative;
+}
+
+html[data-holiday] .toolbar::after {
+  content: "";
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  top: calc(100% - 10px);
+  height: 64px;
+  pointer-events: none;
+  background: url("garland.svg") center top / auto 64px repeat-x;
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  html[data-holiday] body::after {
+    height: 32px;
+    background-size: 116px 32px;
+  }
+
+  /* Smaller garland so the ornaments stay on screen at 390px tall. */
+  html[data-holiday] .toolbar::after {
+    top: calc(100% - 7px);
+    height: 36px;
+    background-size: auto 36px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-holiday]::after {
+    animation: none;
+  }
+}
+
+/* Theme menu on the bench themes --------------------------------------- */
+html[data-bench] .theme-menu {
+  background: var(--tray-bg);
+  border-color: var(--tray-edge);
+  color: var(--tool-text);
+  box-shadow: var(--tray-shadow);
+  --switch-off: #909692;
+}
+
+html[data-bench="blueprint"] .theme-menu {
+  --switch-on: #8dd6ff;
+  --switch-knob-on: #002f7a;
+}
+
+html[data-bench="mat"] .theme-menu {
+  --switch-on: #5fed83;
+  --switch-knob-on: #101411;
+}
+
+html[data-bench] .theme-option:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+html[data-bench] .theme-option[aria-pressed="true"] {
+  background: var(--tool-active-bg);
+  color: var(--tool-active-text);
+}
+
+html[data-bench] .theme-option:focus-visible {
+  outline-color: var(--bench-focus);
+}
+
+html[data-bench] .theme-option[aria-pressed="true"]:focus-visible {
+  outline-color: var(--tool-active-text);
+}
+
+html[data-bench] .theme-menu hr {
+  border-top-color: var(--tray-edge);
+}

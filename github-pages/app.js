@@ -286,6 +286,7 @@ const state = {
   textSize: "regular", // letter width for the write-a-word tool
   textAlign: "left",
   drawMode: false,
+  paintBucket: false,
 };
 
 // DOM references
@@ -296,6 +297,7 @@ const el = {
   palette: document.getElementById("palette"),
   stage: document.getElementById("stage"),
   drawMode: document.getElementById("draw-mode"),
+  paintBucket: document.getElementById("paint-bucket"),
   plateTheme: document.getElementById("plate-theme"),
   shareDesign: document.getElementById("share-design"),
   shareStatus: document.getElementById("share-status"),
@@ -311,6 +313,10 @@ const el = {
   zoomStatus: document.getElementById("zoom-status"),
   zoomHint: document.getElementById("zoom-hint"),
   textInput: document.getElementById("text-input"),
+  themePicker: document.getElementById("theme-picker"),
+  themeToggle: document.getElementById("theme-toggle"),
+  themeMenu: document.getElementById("theme-menu"),
+  holidayToggle: document.getElementById("holiday-toggle"),
 };
 
 const cellEls = []; // cellEls[r][c] -> button element
@@ -322,8 +328,18 @@ let sharedUndoReady = false;
 function setDrawMode(enabled) {
   finishPaintingStroke();
   state.drawMode = enabled && isMobileZoomMode();
+  if (state.drawMode) {
+    state.paintBucket = false;
+    el.paintBucket?.setAttribute("aria-pressed", "false");
+  }
   el.drawMode?.setAttribute("aria-pressed", String(state.drawMode));
   el.stage.classList.toggle("is-draw-mode", state.drawMode);
+}
+
+function setPaintBucket(enabled) {
+  setDrawMode(false);
+  state.paintBucket = enabled;
+  el.paintBucket?.setAttribute("aria-pressed", String(enabled));
 }
 
 /* --------------------------------------------------------------------- */
@@ -338,7 +354,7 @@ function buildGrid() {
     logoColor: state.logoColor,
     interactive: true,
     onCellClick(row, column, cell) {
-      toggleCell(row, column, state.active);
+      activateCell(row, column);
       cell.blur();
     },
   });
@@ -413,6 +429,39 @@ function toggleCell(r, c, index) {
   recordHistory();
 }
 
+function activateCell(row, col) {
+  if (state.paintBucket) fillConnectedCells(row, col);
+  else toggleCell(row, col, state.active);
+}
+
+function fillConnectedCells(row, col) {
+  if (state.grid[row][col] === null) return;
+  const pending = [{ row, col }];
+  const visited = new Set([row * cols + col]);
+  let changed = false;
+  while (pending.length) {
+    const cell = pending.pop();
+    changed = setCellValue(cell.row, cell.col, state.active) || changed;
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        const r = cell.row + dr;
+        const c = cell.col + dc;
+        if (r < 0 || r >= rows || c < 0 || c >= cols) continue;
+        const key = r * cols + c;
+        if (visited.has(key) || state.grid[r][c] === null) continue;
+        visited.add(key);
+        pending.push({ row: r, col: c });
+      }
+    }
+  }
+  if (!changed) return;
+  state.lastModified = { row, col };
+  state.arrowStart = null;
+  updateCounts();
+  save();
+  recordHistory();
+}
+
 function setCellValue(r, c, value) {
   if (state.grid[r][c] === value) return false;
   state.grid[r][c] = value;
@@ -466,6 +515,28 @@ function cellsBetween(from, to) {
 function enablePointerPainting() {
   let drag = null;
   let suppressClick = false;
+  let bucketGesture = null;
+
+  function trackBucketGesture(event) {
+    if (!bucketGesture || event.pointerId !== bucketGesture.pointerId) return;
+    if (
+      Math.hypot(
+        event.clientX - bucketGesture.x,
+        event.clientY - bucketGesture.y
+      ) > 10
+    ) {
+      suppressClick = true;
+    }
+  }
+
+  function finishBucketGesture() {
+    if (!bucketGesture) return;
+    const finished = bucketGesture;
+    bucketGesture = null;
+    if (finished.captureTarget.hasPointerCapture(finished.pointerId)) {
+      finished.captureTarget.releasePointerCapture(finished.pointerId);
+    }
+  }
 
   function paintDragTo(cell) {
     if (!drag || !cell) return;
@@ -503,11 +574,26 @@ function enablePointerPainting() {
       finished.captureTarget.releasePointerCapture(finished.pointerId);
     }
   }
-  finishPaintingStroke = () => finishDrag();
+  finishPaintingStroke = () => {
+    finishDrag();
+    finishBucketGesture();
+  };
 
   el.grid.addEventListener("pointerdown", (event) => {
     if (drag) return;
     suppressClick = false;
+    if (state.paintBucket) {
+      if (event.button !== 0 || !event.isPrimary) return;
+      const captureTarget = event.target;
+      bucketGesture = {
+        pointerId: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        captureTarget,
+      };
+      captureTarget.setPointerCapture(event.pointerId);
+      return;
+    }
     const touch =
       event.pointerType === "touch" && state.drawMode && isMobileZoomMode();
     if (
@@ -540,6 +626,7 @@ function enablePointerPainting() {
   });
 
   el.grid.addEventListener("pointermove", (event) => {
+    trackBucketGesture(event);
     if (!drag || event.pointerId !== drag.pointerId) return;
     if (!drag.touch && !(event.buttons & 1)) {
       finishDrag(event);
@@ -550,13 +637,27 @@ function enablePointerPainting() {
   });
 
   el.grid.addEventListener("pointerup", (event) => {
+    trackBucketGesture(event);
+    if (event.pointerId === bucketGesture?.pointerId) finishBucketGesture();
     if (!drag || event.pointerId !== drag.pointerId) return;
     if (drag.touch) event.preventDefault();
     paintDragTo(gridCellFromPoint(event.clientX, event.clientY));
     finishDrag(event);
   });
-  el.grid.addEventListener("pointercancel", finishDrag);
-  el.grid.addEventListener("lostpointercapture", finishDrag);
+  el.grid.addEventListener("pointercancel", (event) => {
+    if (event.pointerId === bucketGesture?.pointerId) {
+      suppressClick = true;
+      finishBucketGesture();
+    }
+    finishDrag(event);
+  });
+  el.grid.addEventListener("lostpointercapture", (event) => {
+    if (event.pointerId === bucketGesture?.pointerId) {
+      suppressClick = true;
+      bucketGesture = null;
+    }
+    finishDrag(event);
+  });
   el.grid.addEventListener(
     "click",
     (event) => {
@@ -732,7 +833,141 @@ function clearHighlight() {
   paintCell(row, col);
 }
 
+// Theme picker ------------------------------------------------------------
+// The index.html head script applies the saved theme before first paint;
+// this code keeps the menu, storage and <meta name="theme-color"> in sync.
+const THEME_KEY = "nameplate-theme-v1";
+const BENCHES = {
+  "": { label: "Original", color: "#f5f6f8" },
+  blueprint: { label: "Blueprint", color: "#0040a7" },
+  mat: { label: "Cutting mat", color: "#0a241b" },
+};
+
+function currentTheme() {
+  const root = document.documentElement;
+  const bench = root.dataset.bench in BENCHES ? root.dataset.bench : "";
+  return { bench, holiday: root.hasAttribute("data-holiday") };
+}
+
+function applyTheme(theme, persist = true) {
+  const root = document.documentElement;
+  if (theme.bench) root.dataset.bench = theme.bench;
+  else delete root.dataset.bench;
+  root.toggleAttribute("data-holiday", theme.holiday);
+
+  const { label, color } = BENCHES[theme.bench];
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute("content", color);
+  el.themeMenu.querySelectorAll("[data-theme-bench]").forEach((option) => {
+    option.setAttribute(
+      "aria-pressed",
+      String(option.dataset.themeBench === theme.bench)
+    );
+  });
+  el.holidayToggle.setAttribute("aria-checked", String(theme.holiday));
+  const summary = `${label}${theme.holiday ? ", holiday decorations on" : ""}`;
+  el.themeToggle.setAttribute("aria-label", `Theme: ${summary}`);
+  el.themeToggle.title = `Change theme (now ${summary})`;
+
+  if (!persist) return;
+  try {
+    localStorage.setItem(THEME_KEY, JSON.stringify(theme));
+  } catch {
+    // Storage can be unavailable (private mode); the theme still applies.
+  }
+}
+
+function themeOptions() {
+  return [...el.themeMenu.querySelectorAll(".theme-option")];
+}
+
+function fitThemeMenu() {
+  if (el.themeMenu.hidden) return;
+  const viewport = window.visualViewport;
+  const bottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+  const available = bottom - el.themeMenu.getBoundingClientRect().top - 8;
+  el.themeMenu.style.maxHeight = `${Math.max(0, available)}px`;
+}
+
+function setThemeMenuOpen(open, { focusToggle = false } = {}) {
+  el.themeMenu.hidden = !open;
+  el.themeToggle.setAttribute("aria-expanded", String(open));
+  if (open) {
+    fitThemeMenu();
+    const selected = el.themeMenu.querySelector('[aria-pressed="true"]');
+    (selected || themeOptions()[0]).focus();
+  } else if (focusToggle) {
+    el.themeToggle.focus();
+  }
+}
+
+// Keys inside the picker: arrows move between options, Escape closes, and Tab
+// keeps its native meaning instead of cycling the dot color.
+function onThemePickerKey(e) {
+  if (e.key === "Escape") {
+    e.preventDefault();
+    setThemeMenuOpen(false, { focusToggle: true });
+    return;
+  }
+  if (el.themeMenu.hidden) {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setThemeMenuOpen(true);
+    }
+    return;
+  }
+  const options = themeOptions();
+  const index = options.indexOf(document.activeElement);
+  const moves = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: -1 };
+  if (e.key in moves) {
+    e.preventDefault();
+    const next = (moves[e.key] + options.length) % options.length;
+    options[next].focus();
+  }
+}
+
+function initThemePicker() {
+  applyTheme(currentTheme(), false);
+  window.addEventListener("resize", fitThemeMenu);
+  window.addEventListener("scroll", fitThemeMenu, { passive: true });
+  window.visualViewport?.addEventListener("resize", fitThemeMenu);
+  window.visualViewport?.addEventListener("scroll", fitThemeMenu);
+  el.themeToggle.addEventListener("click", () => {
+    setThemeMenuOpen(el.themeMenu.hidden);
+  });
+  el.themeMenu.querySelectorAll("[data-theme-bench]").forEach((option) => {
+    option.addEventListener("click", () => {
+      applyTheme({ ...currentTheme(), bench: option.dataset.themeBench });
+    });
+  });
+  el.holidayToggle.addEventListener("click", () => {
+    const theme = currentTheme();
+    applyTheme({ ...theme, holiday: !theme.holiday });
+  });
+  const closeThemeMenuIfOutside = (e) => {
+    if (!el.themeMenu.hidden && !el.themePicker.contains(e.target)) {
+      setThemeMenuOpen(false);
+    }
+  };
+  document.addEventListener("pointerdown", closeThemeMenuIfOutside, true);
+  document.addEventListener("click", closeThemeMenuIfOutside);
+  // Taps that leave focus on <body> are handled by outside pointer and click events.
+  el.themePicker.addEventListener("focusout", () => {
+    setTimeout(() => {
+      const active = document.activeElement;
+      if (active && active !== document.body && !el.themePicker.contains(active)) {
+        setThemeMenuOpen(false);
+      }
+    });
+  });
+}
+
 function onKeyDown(e) {
+  if (el.themePicker.contains(e.target) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    onThemePickerKey(e);
+    return;
+  }
   const modifier = e.ctrlKey || e.metaKey;
   const key = e.key.toLowerCase();
   const editable =
@@ -770,11 +1005,11 @@ function onKeyDown(e) {
     return;
   }
 
-  // Tab cycles the active color (Shift+Tab goes back).
-  if (e.key === "Tab") {
+  // H jumps to the Theme button so keyboard users can reach the header.
+  // (T is taken by Bright Green.)
+  if (key === "h" && !e.shiftKey) {
     e.preventDefault();
-    const n = colors.length;
-    setActive((state.active + (e.shiftKey ? -1 : 1) + n) % n);
+    el.themeToggle.focus();
     return;
   }
 
@@ -785,13 +1020,13 @@ function onKeyDown(e) {
     return;
   }
 
-  // Space / Enter apply or unapply the active color on the highlighted cell.
+  // Space / Enter activate the highlighted cell in the current paint mode.
   if (e.key === " " || e.key === "Enter") {
     if (e.target.tagName === "BUTTON") return; // let real buttons activate
     if (state.highlight) {
       e.preventDefault();
       const { row, col } = state.highlight;
-      toggleCell(row, col, state.active);
+      activateCell(row, col);
     }
     return;
   }
@@ -813,7 +1048,7 @@ function onKeyDown(e) {
     e.preventDefault();
     setActive(idx);
     const { row, col } = state.highlight;
-    toggleCell(row, col, idx); // same-color key clears (toggle)
+    activateCell(row, col);
   } else if (idx !== -1) {
     setActive(idx);
   }
@@ -1322,7 +1557,7 @@ function scheduleLayoutFit() {
 function init() {
   load();
   const loadedFromLink = loadSharedDesign();
-  if (!loadedFromLink) loadSharedUndoSnapshot();
+  const loadedSharedUndo = !loadedFromLink && loadSharedUndoSnapshot();
   buildGrid();
   buildPalette();
   applyColors();
@@ -1332,7 +1567,11 @@ function init() {
   setActive(state.active);
   recordHistory();
   setDrawMode(false);
+  setPaintBucket(false);
   el.drawMode?.addEventListener("click", () => setDrawMode(!state.drawMode));
+  el.paintBucket?.addEventListener("click", () =>
+    setPaintBucket(!state.paintBucket)
+  );
 
   el.plateTheme.addEventListener("click", () => {
     const whitePlate = luminance(state.plateColor) < 0.3;
@@ -1383,6 +1622,7 @@ function init() {
   });
   el.textInput.value = state.textValue;
   document.addEventListener("keydown", onKeyDown);
+  initThemePicker();
   let mobileZoomMode = isMobileZoomMode();
   let mobileZoomOrientation = zoomOrientation();
   function syncMobileLayout() {
@@ -1408,7 +1648,7 @@ function init() {
 
   // Any click deactivates the arrow-navigation highlight.
   document.addEventListener("click", clearHighlight);
-  sharedUndoReady = undoStack.length > 1;
+  sharedUndoReady = loadedFromLink || loadedSharedUndo;
 }
 
 init();

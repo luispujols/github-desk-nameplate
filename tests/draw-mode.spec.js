@@ -88,6 +88,29 @@ test.describe("mobile Draw mode", () => {
     await expect(page.locator('.count[data-count="0"]')).toHaveText("1");
   });
 
+  test("touch painting dismisses the theme menu without interrupting the stroke", async ({ page }) => {
+    const toggle = page.locator("#theme-toggle");
+    const menu = page.locator("#theme-menu");
+    const spot = cell(page, 2, 2);
+
+    await toggle.tap();
+    await expect(menu).toBeVisible();
+    await spot.tap();
+    await expect(menu).toBeHidden();
+    await expect(spot).toHaveClass(/\bfilled\b/);
+
+    await spot.tap();
+    await toggle.tap();
+    await expect(menu).toBeVisible();
+    const [start, end] = await strokePoints(page, 2, 2, 8);
+    const cdp = await page.context().newCDPSession(page);
+    await sendTouch(cdp, "touchStart", start);
+    await expect(menu).toBeHidden();
+    await sendTouch(cdp, "touchMove", end);
+    await endTouch(cdp);
+    await expectStroke(page, 2, 2, 8, true);
+  });
+
   test("touch strokes interpolate fill and erase as single undoable actions", async ({ page }) => {
     await page.evaluate(() => {
       window.drawPointerEvents = [];

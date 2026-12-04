@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="44" viewBox="0 0 160 44">
+  <style>
+    .halo { animation: twinkle 2.4s ease-in-out infinite; }
+    .h2 { animation-delay: -0.6s; }
+    .h3 { animation-delay: -1.2s; }
+    .h4 { animation-delay: -1.8s; }
+    @keyframes twinkle { 0%, 100% { opacity: 0.55; } 50% { opacity: 0.15; } }
+    @media (prefers-reduced-motion: reduce) { .halo { animation: none; } }
+  </style>
+  <defs>
+    <radialGradient id="glow-red">
+      <stop offset="0" stop-color="#ff5a5f" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#ff5a5f" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-yellow">
+      <stop offset="0" stop-color="#f2c94c" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#f2c94c" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-green">
+      <stop offset="0" stop-color="#5fed83" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#5fed83" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-blue">
+      <stop offset="0" stop-color="#8dd6ff" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#8dd6ff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <path d="M0 6 Q80 26 160 6" fill="none" stroke="#909692" stroke-width="1.5"/>
+  <circle class="halo" cx="20" cy="22" r="11" fill="url(#glow-red)"/>
+  <circle class="halo h2" cx="60" cy="27" r="11" fill="url(#glow-yellow)"/>
+  <circle class="halo h3" cx="100" cy="27" r="11" fill="url(#glow-green)"/>
+  <circle class="halo h4" cx="140" cy="22" r="11" fill="url(#glow-blue)"/>
+  <g stroke="#101411" stroke-width="0.75">
+    <rect x="18" y="9.5" width="4" height="5" rx="1" fill="#232925"/>
+    <ellipse cx="20" cy="20" rx="4.5" ry="6.5" fill="#ff5a5f"/>
+    <rect x="58" y="14.5" width="4" height="5" rx="1" fill="#232925"/>
+    <ellipse cx="60" cy="25" rx="4.5" ry="6.5" fill="#f2c94c"/>
+    <rect x="98" y="14.5" width="4" height="5" rx="1" fill="#232925"/>
+    <ellipse cx="100" cy="25" rx="4.5" ry="6.5" fill="#5fed83"/>
+    <rect x="138" y="9.5" width="4" height="5" rx="1" fill="#232925"/>
+    <ellipse cx="140" cy="20" rx="4.5" ry="6.5" fill="#8dd6ff"/>
+  </g>
+  <g fill="#ffffff" opacity="0.7">
+    <ellipse cx="18.5" cy="17.5" rx="1.2" ry="2"/>
+    <ellipse cx="58.5" cy="22.5" rx="1.2" ry="2"/>
+    <ellipse cx="98.5" cy="22.5" rx="1.2" ry="2"/>
+    <ellipse cx="138.5" cy="17.5" rx="1.2" ry="2"/>
+  </g>
+</svg>

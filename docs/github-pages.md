@@ -27,13 +27,38 @@ loads that design and removes the parameters from the address bar. Undo restores
 the design that was open before the link, including after a reload if you have
 not edited the shared design.
 
+## Paint bucket
+
+Turn on **Paint bucket** (next to Undo and Redo), pick a color, then click a
+filled dot. Every filled dot connected to it horizontally, vertically, or
+diagonally changes to the selected color, whatever its original color.
+Clicking an empty spot does nothing. Each fill can be undone as one action.
+On desktop, use the arrow keys to highlight a cell, then press Enter or Space
+to fill its connected group. With a cell highlighted, pressing a palette
+shortcut selects that color and fills the group. Use Tab and Shift+Tab to move
+between controls. Turning on Draw mode turns the bucket off, and turning on
+the bucket turns Draw mode off.
+
+## Themes
+
+Select **Theme** in the header to change the background. Cutting mat with
+holiday decorations is the default. Original and Blueprint are also available,
+and the plate stays black or white on every background. Use the Holiday
+decorations switch to add or remove string lights, snow, and a garland. The
+browser remembers the choice between visits when storage is available.
+
+Press <kbd>H</kbd> to move focus to the Theme button. Tab moves between
+controls. Undo and redo shortcuts work while the menu is focused. On short
+screens, scroll inside the menu to reach all options.
+
 ## Run the regression tests
 
 The [Playwright](https://playwright.dev/) suite in [`tests/`](../tests/)
 covers the designer on desktop, mobile portrait, and mobile landscape
-viewports: placing dots, undo and redo, mobile zoom and reset, the one-time
-zoom hint, the Reset button, sharing and opening designs, layout fit, and tap
-target sizes. It needs Node.js 20 or later.
+viewports: placing dots, Draw mode, Paint bucket, undo and redo, mobile zoom
+and reset, the one-time zoom hint, the Reset button, the theme menu, sharing
+and opening designs, layout fit, and tap target sizes. It needs Node.js 20 or
+later.
 
 ```sh
 npm install

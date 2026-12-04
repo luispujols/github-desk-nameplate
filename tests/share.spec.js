@@ -65,6 +65,31 @@ test("undo can recover the default design after a reload", async ({ page }) => {
   await expect(page.locator(".nameplate-cell.filled")).toHaveCount(0);
 });
 
+test("editing an identical shared design clears its saved undo snapshot", async ({
+  page,
+}) => {
+  await page.goto("/?v=1&p=k&g=364.");
+  await cell(page, 0, 0).click();
+  await cell(page, 0, 1).click();
+  await page.reload();
+
+  await expect(page.locator("#undo")).toBeDisabled();
+  await expect(page.locator(".nameplate-cell.filled")).toHaveCount(2);
+});
+
+test("editing after restoring a shared design clears its saved undo snapshot", async ({
+  page,
+}) => {
+  await page.goto(`/?v=1&p=w&g=${SHARE_GRID}`);
+  await page.locator("#undo").click();
+  await page.reload();
+  await cell(page, 0, 0).click();
+  await page.reload();
+
+  await expect(page.locator("#undo")).toBeDisabled();
+  await expect(page.locator(".nameplate-cell.filled")).toHaveCount(1);
+});
+
 test("invalid shared design leaves the saved design unchanged", async ({
   page,
 }) => {
