@@ -516,7 +516,8 @@ main {
 }
 
 .share-status {
-  display: none;
+  opacity: 0;
+  pointer-events: none;
   position: fixed;
   z-index: 20;
   inset: auto auto max(16px, env(safe-area-inset-bottom)) 50%;
@@ -534,7 +535,7 @@ main {
 }
 
 .share-status:not(:empty) {
-  display: block;
+  opacity: 1;
 }
 
 /* Theme picker: header button plus a small menu of bench themes. */
