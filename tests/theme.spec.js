@@ -188,7 +188,11 @@ test("theme menu works from the keyboard", async ({ page }, testInfo) => {
   await page.keyboard.press("h");
   await expect(toggle).toBeFocused();
   await page.keyboard.press("Tab");
+  await expect(page.locator("#share-design")).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(page.locator("#clear-all")).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.locator("#share-design")).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect(toggle).toBeFocused();
   await page.keyboard.press("Enter");
