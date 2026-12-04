@@ -70,6 +70,49 @@ test("theme menu switches bench and holiday decorations and remembers them", asy
   await expect(root).toHaveAttribute("data-holiday", "");
 });
 
+test("holiday lights cast colored glows on the Original theme", async ({ page }, testInfo) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openApp(page);
+  await press(page.locator("#theme-toggle"), testInfo);
+  await press(page.getByRole("switch", { name: "Holiday decorations" }), testInfo);
+  await expect(page.locator("html")).not.toHaveAttribute("data-bench", /.*/);
+  await expect(page.locator("html")).toHaveAttribute("data-holiday", "");
+
+  const { background, glows } = await page.evaluate(async () => {
+    const imageStyle = getComputedStyle(document.body, "::after").backgroundImage;
+    const source = imageStyle.match(/url\(["']?([^"')]+)["']?\)/);
+    if (!source) throw new Error("Holiday string lights are missing");
+    const image = new Image();
+    image.src = source[1];
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = 160;
+    canvas.height = 44;
+    const context = canvas.getContext("2d");
+    context.fillStyle = getComputedStyle(document.body).backgroundColor;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    const background = [...context.getImageData(0, 0, 1, 1).data];
+    context.drawImage(image, 0, 0);
+    return {
+      background,
+      glows: Object.fromEntries(
+        [["red", 26, 22], ["yellow", 66, 27], ["green", 106, 27], ["blue", 146, 22]]
+          .map(([name, x, y]) => [name, [...context.getImageData(x, y, 1, 1).data]])
+      ),
+    };
+  });
+
+  const change = (color, channel) => glows[color][channel] - background[channel];
+  expect(change("red", 0)).toBeGreaterThan(change("red", 1) + 3);
+  expect(change("red", 0)).toBeGreaterThan(change("red", 2) + 3);
+  expect(change("yellow", 0)).toBeGreaterThan(change("yellow", 2) + 3);
+  expect(change("yellow", 1)).toBeGreaterThan(change("yellow", 2) + 3);
+  expect(change("green", 1)).toBeGreaterThan(change("green", 0) + 3);
+  expect(change("green", 1)).toBeGreaterThan(change("green", 2) + 3);
+  expect(change("blue", 2)).toBeGreaterThan(change("blue", 0) + 3);
+  expect(change("blue", 2)).toBeGreaterThan(change("blue", 1) + 3);
+});
+
 test("theme menu works from the keyboard", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "keyboard flow is desktop only");
   await openApp(page);
