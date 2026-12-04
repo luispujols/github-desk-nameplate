@@ -1150,8 +1150,10 @@ function loadSharedDesign() {
   const decoded = decodeShareGrid(params.get("g"));
   if (!decoded || !["k", "w"].includes(theme)) return false;
 
+  let savedDesign;
+  let previousUndoSnapshot;
   try {
-    const savedDesign =
+    savedDesign =
       localStorage.getItem(STORAGE_KEY) ||
       JSON.stringify({
         g: encodeGrid(),
@@ -1159,6 +1161,7 @@ function loadSharedDesign() {
         logo: state.logoColor,
         text: state.textValue,
       });
+    previousUndoSnapshot = localStorage.getItem(SHARED_UNDO_KEY);
     localStorage.setItem(SHARED_UNDO_KEY, savedDesign);
   } catch (error) {
     console.error("Could not preserve the saved design before sharing.", error);
@@ -1166,18 +1169,27 @@ function loadSharedDesign() {
       "Could not open shared design. Check browser storage, then reload.",
       10000
     );
-    return null;
+    return false;
   }
 
   const plateColor = theme === "k" ? "#000000" : "#ffffff";
   const logoColor = theme === "k" ? "#ffffff" : "#000000";
   if (!save({ g: decoded, plate: plateColor, logo: logoColor, text: "" })) {
     console.error("Could not save the shared design.");
+    try {
+      if (previousUndoSnapshot === null) {
+        localStorage.removeItem(SHARED_UNDO_KEY);
+      } else {
+        localStorage.setItem(SHARED_UNDO_KEY, previousUndoSnapshot);
+      }
+    } catch (error) {
+      console.error("Could not restore the previous design history.", error);
+    }
     showShareStatus(
       "Could not open shared design. Check browser storage, then reload.",
       10000
     );
-    return null;
+    return false;
   }
 
   recordHistory();
