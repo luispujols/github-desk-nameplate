@@ -1262,7 +1262,13 @@ function loadSharedDesign() {
 
   const plateColor = theme === "k" ? "#000000" : "#ffffff";
   const logoColor = theme === "k" ? "#ffffff" : "#000000";
-  if (!save({ g: decoded, plate: plateColor, logo: logoColor, text: "" })) {
+  if (!save({
+    g: decoded,
+    plate: plateColor,
+    logo: logoColor,
+    text: "",
+    contributionMode: false,
+  })) {
     console.error("Could not save the shared design.");
     try {
       if (previousUndoSnapshot === null) {
@@ -1287,6 +1293,7 @@ function loadSharedDesign() {
   state.plateColor = plateColor;
   state.logoColor = logoColor;
   state.textValue = "";
+  state.contributionMode = false;
 
   for (const key of ["v", "p", "g"]) params.delete(key);
   const query = params.toString();

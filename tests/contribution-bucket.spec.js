@@ -151,6 +151,41 @@ test("turning off the bucket clears Contribution mode", async ({ page }, testInf
   }
 });
 
+test("opening a shared design turns off Contribution mode only after a successful import", async ({
+  page,
+}, testInfo) => {
+  await openApp(page);
+  await press(page.locator(".contribution-swatch"), testInfo);
+
+  await page.addInitScript(() => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "nameplate-planner-v2-shared-undo" &&
+          sessionStorage.getItem("reject-shared-import") === "yes") {
+        throw new DOMException("Storage quota exceeded", "QuotaExceededError");
+      }
+      return setItem.call(this, key, value);
+    };
+  });
+  await page.evaluate(() => sessionStorage.setItem("reject-shared-import", "yes"));
+  await page.goto("/?v=1&p=k&g=364.");
+  await expect(page.locator(".contribution-swatch")).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  );
+  await expect(page.locator("#paint-bucket")).toHaveAttribute("aria-pressed", "true");
+
+  await page.evaluate(() => sessionStorage.removeItem("reject-shared-import"));
+  await page.reload();
+  await expect(page.locator(".contribution-swatch")).toHaveAttribute(
+    "aria-pressed",
+    "false"
+  );
+  await expect(page.locator("#paint-bucket")).toHaveAttribute("aria-pressed", "false");
+  await press(cell(page, 0, 0), testInfo);
+  await expect(page.locator(".nameplate-cell.filled")).toHaveCount(1);
+});
+
 test("Contribution swatch supports keyboard activation and stays tappable in both mobile orientations", async ({
   page,
 }, testInfo) => {
