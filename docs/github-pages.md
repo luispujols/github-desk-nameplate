@@ -87,7 +87,8 @@ to return to the default zoom for the current orientation. A hint appears
 the first time the zoom changes from its default and is remembered between
 visits when browser storage is available. The red Reset button also returns
 the zoom to its default and brings the hint back for the next person using a
-shared device.
+shared device. Reset also clears the Add text field. When the plate has dots,
+Reset asks first, and canceling keeps the dots and the text.
 
 ## Legacy example design files
 

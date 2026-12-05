@@ -1505,13 +1505,17 @@ function redo() {
 /* --------------------------------------------------------------------- */
 /* Wire up                                                               */
 /* --------------------------------------------------------------------- */
+let textDebounce = null;
+
 // Reset also re-arms the zoom tip so the next person on a shared tablet sees it.
 function clearAll() {
-  if (!state.grid.some((row) => row.some((value) => value !== null))) {
-    resetZoomHint();
-    return;
-  }
-  if (!confirm("Clear all dots?")) return;
+  const hasDots = state.grid.some((row) => row.some((value) => value !== null));
+  if (hasDots && !confirm("Clear all dots and the text you entered?")) return;
+  clearTimeout(textDebounce);
+  // Typed text may not be in history yet; record it so Undo can restore it.
+  recordHistory();
+  state.textValue = "";
+  el.textInput.value = "";
   resetZoomHint();
   state.grid = Array.from({ length: rows }, () => Array(cols).fill(null));
   state.lastModified = null;
@@ -1726,7 +1730,6 @@ function init() {
   setZoom(state.zoom, false); // initialize label + button disabled states
 
   // Write-a-word tool (main screen): apply live, debounced as the user types.
-  let textDebounce = null;
   el.textInput.addEventListener("input", () => {
     state.textValue = el.textInput.value;
     save();

@@ -25,8 +25,10 @@ function cell(page, row, col) {
 async function stubConfirm(page, answer) {
   await page.evaluate((value) => {
     window.confirmCalls = 0;
-    window.confirm = () => {
+    window.confirmMessages = [];
+    window.confirm = (message) => {
       window.confirmCalls += 1;
+      window.confirmMessages.push(message);
       return value;
     };
   }, answer);

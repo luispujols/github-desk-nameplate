@@ -104,6 +104,72 @@ test("Reset clears all dots after confirming", async ({ page }, testInfo) => {
   expect(await page.evaluate(() => window.confirmCalls)).toBe(1);
 });
 
+test("Reset clears text with the dots and preserves both when canceled", async ({ page }, testInfo) => {
+  await openApp(page);
+  const input = page.locator("#text-input");
+  const dots = page.locator(".nameplate-cell.filled");
+  await input.fill("@octocat");
+  await input.press("Enter");
+  const count = await dots.count();
+  expect(count).toBeGreaterThan(0);
+
+  await stubConfirm(page, false);
+  await press(page.locator("#clear-all"), testInfo);
+  await expect(input).toHaveValue("@octocat");
+  await expect(dots).toHaveCount(count);
+  expect(await page.evaluate(() => window.confirmMessages.at(-1))).toBe(
+    "Clear all dots and the text you entered?",
+  );
+  await expect(page.locator("#clear-all")).toHaveAttribute(
+    "aria-label",
+    "Reset: clear all dots and text",
+  );
+  await expect(page.locator("#clear-all")).toHaveAttribute(
+    "title",
+    "Clear all dots and text",
+  );
+
+  await stubConfirm(page, true);
+  await press(page.locator("#clear-all"), testInfo);
+  await expect(input).toHaveValue("");
+  await expect(dots).toHaveCount(0);
+
+  await press(page.locator("#undo"), testInfo);
+  await expect(input).toHaveValue("@octocat");
+  await expect(dots).toHaveCount(count);
+  await press(page.locator("#redo"), testInfo);
+  await expect(input).toHaveValue("");
+  await expect(dots).toHaveCount(0);
+
+  await page.reload();
+  await expect(input).toHaveValue("");
+  await expect(dots).toHaveCount(0);
+});
+
+test("Reset clears pending text on an empty board without confirming", async ({ page }, testInfo) => {
+  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await openApp(page);
+  await page.clock.pauseAt(new Date("2026-01-01T01:00:00Z"));
+  await stubConfirm(page, true);
+  await page.locator("#text-input").fill("@octocat");
+  await expect(page.locator(".nameplate-cell.filled")).toHaveCount(0);
+
+  await press(page.locator("#clear-all"), testInfo);
+  await expect(page.locator("#text-input")).toHaveValue("");
+  await page.clock.runFor(400);
+  await expect(page.locator(".nameplate-cell.filled")).toHaveCount(0);
+  expect(await page.evaluate(() => window.confirmCalls)).toBe(0);
+
+  await press(page.locator("#undo"), testInfo);
+  await expect(page.locator("#text-input")).toHaveValue("@octocat");
+  await press(page.locator("#redo"), testInfo);
+  await expect(page.locator("#text-input")).toHaveValue("");
+
+  await page.reload();
+  await expect(page.locator("#text-input")).toHaveValue("");
+  await expect(page.locator(".nameplate-cell.filled")).toHaveCount(0);
+});
+
 test("shape buttons draw dots", async ({ page }, testInfo) => {
   await openApp(page);
   await press(page.locator('.shape-btn[data-shape="heart"]'), testInfo);
