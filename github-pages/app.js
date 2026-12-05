@@ -1320,16 +1320,26 @@ function loadSharedUndoSnapshot() {
   if (!data || typeof data !== "object") return false;
   const decoded = decodeGrid(data.g);
   if (!decoded) return false;
+  const grid = Array.from({ length: rows }, (_, row) =>
+    decoded.slice(row * cols, (row + 1) * cols)
+  );
+  const textValue = typeof data.text === "string" ? data.text : "";
+  const textCells = Array.isArray(data.textCells)
+    ? validTextCells(data.textCells)
+    : recoverLegacyTextCells(
+        grid,
+        textValue,
+        savedTextSize(data.textSize) || "regular",
+        savedTextAlign(data.textAlign) || "left"
+      );
   undoStack.push({
-    grid: Array.from({ length: rows }, (_, row) =>
-      decoded.slice(row * cols, (row + 1) * cols)
-    ),
+    grid,
     plateColor:
       typeof data.plate === "string" ? data.plate : CONFIG.defaultPlateColor,
     logoColor:
       typeof data.logo === "string" ? data.logo : CONFIG.defaultLogoColor,
-    textValue: typeof data.text === "string" ? data.text : "",
-    textCells: [...validTextCells(data.textCells)].sort((a, b) => a - b),
+    textValue,
+    textCells: [...textCells].sort((a, b) => a - b),
   });
   return true;
 }
@@ -1429,12 +1439,15 @@ function load() {
     );
   }
   if (isMobileZoomMode()) state.zoom = state.zooms[zoomOrientation()];
-  const legacySizes = { small: "narrow", medium: "regular", large: "wide" };
-  const textSize = legacySizes[data.textSize] || data.textSize;
-  if (window.NameplateFont && window.NameplateFont.SIZES[textSize])
-    state.textSize = textSize;
-  if (["left", "center", "right"].includes(data.textAlign))
-    state.textAlign = data.textAlign;
+  state.textSize = savedTextSize(data.textSize) || state.textSize;
+  state.textAlign = savedTextAlign(data.textAlign) || state.textAlign;
+  if (!Array.isArray(data.textCells))
+    state.textCells = recoverLegacyTextCells(
+      state.grid,
+      state.textValue,
+      state.textSize,
+      state.textAlign
+    );
 }
 
 /* --------------------------------------------------------------------- */
@@ -1638,42 +1651,9 @@ function applyText(raw) {
     }
   }
   const areaStart = rightmost < 0 ? 0 : rightmost + 2; // one blank column gap
-  const areaWidth = Math.max(0, cols - areaStart);
-
-  const textColumns = [];
-  for (const ch of word) {
-    const glyph = F.charColumns(ch, state.textSize);
-    const w = glyph.length;
-    if (w === 0) continue; // unsupported character — skip it
-    const spacer = textColumns.length ? 1 : 0;
-    if (textColumns.length + spacer + w > areaWidth) break;
-    if (spacer) textColumns.push(Array(rows).fill(false));
-    textColumns.push(...glyph);
-  }
-
-  const filledColumns = textColumns
-    .map((column, index) => (column.some(Boolean) ? index : -1))
-    .filter((index) => index >= 0);
-  if (filledColumns.length) {
-    const first = filledColumns[0];
-    const last = filledColumns[filledColumns.length - 1];
-    const visibleWidth = last - first + 1;
-    let visibleStart = areaStart;
-    if (state.textAlign === "center")
-      visibleStart = areaStart + Math.floor((areaWidth - visibleWidth) / 2);
-    else if (state.textAlign === "right") visibleStart = cols - visibleWidth;
-    const offset = visibleStart - first;
-
-    for (let tc = 0; tc < textColumns.length; tc++) {
-      const col = textColumns[tc];
-      for (let r = 0; r < rows; r++) {
-        const target = offset + tc;
-        if (col[r] && target >= 0 && target < cols) {
-          state.grid[r][target] = state.active;
-          state.textCells.add(r * cols + target);
-        }
-      }
-    }
+  for (const i of layoutText(word, areaStart)) {
+    state.grid[Math.floor(i / cols)][i % cols] = state.active;
+    state.textCells.add(i);
   }
 
   state.highlight = null;
@@ -1683,6 +1663,78 @@ function applyText(raw) {
   updateCounts();
   save();
   recordHistory();
+}
+
+// Return the cell indices (r * cols + c) for a word laid out in the columns
+// from areaStart to the right edge, using the current size and alignment.
+function layoutText(
+  word,
+  areaStart,
+  size = state.textSize,
+  align = state.textAlign
+) {
+  const F = window.NameplateFont;
+  const cells = [];
+  if (!F) return cells;
+  const areaWidth = Math.max(0, cols - areaStart);
+
+  const textColumns = [];
+  for (const ch of word) {
+    const glyph = F.charColumns(ch, size);
+    const w = glyph.length;
+    if (w === 0) continue; // unsupported character, skip it
+    const spacer = textColumns.length ? 1 : 0;
+    if (textColumns.length + spacer + w > areaWidth) break;
+    if (spacer) textColumns.push(Array(rows).fill(false));
+    textColumns.push(...glyph);
+  }
+
+  const filledColumns = textColumns
+    .map((column, index) => (column.some(Boolean) ? index : -1))
+    .filter((index) => index >= 0);
+  if (!filledColumns.length) return cells;
+  const first = filledColumns[0];
+  const last = filledColumns[filledColumns.length - 1];
+  const visibleWidth = last - first + 1;
+  let visibleStart = areaStart;
+  if (align === "center")
+    visibleStart = areaStart + Math.floor((areaWidth - visibleWidth) / 2);
+  else if (align === "right") visibleStart = cols - visibleWidth;
+  const offset = visibleStart - first;
+
+  for (let tc = 0; tc < textColumns.length; tc++) {
+    const target = offset + tc;
+    if (target < 0 || target >= cols) continue;
+    for (let r = 0; r < rows; r++)
+      if (textColumns[tc][r]) cells.push(r * cols + target);
+  }
+  return cells;
+}
+
+// Saves from before text ownership was tracked have no textCells. The old
+// tool always drew the word across the whole plate, so if those dots are still
+// present in a single color, treat them as the word's dots.
+function recoverLegacyTextCells(grid, text, size, align) {
+  if (!text) return new Set();
+  const cells = layoutText(text, 0, size, align);
+  if (!cells.length) return new Set();
+  const color = grid[Math.floor(cells[0] / cols)][cells[0] % cols];
+  if (color === null) return new Set();
+  const matches = cells.every(
+    (i) => grid[Math.floor(i / cols)][i % cols] === color
+  );
+  return matches ? new Set(cells) : new Set();
+}
+
+// Text size and alignment from a saved design, or null when not valid.
+function savedTextSize(value) {
+  const legacySizes = { small: "narrow", medium: "regular", large: "wide" };
+  const size = legacySizes[value] || value;
+  return window.NameplateFont && window.NameplateFont.SIZES[size] ? size : null;
+}
+
+function savedTextAlign(value) {
+  return ["left", "center", "right"].includes(value) ? value : null;
 }
 
 // Change the letter size for the write-a-word tool and re-render the current

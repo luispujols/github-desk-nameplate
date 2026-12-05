@@ -85,3 +85,65 @@ test("deleting a letter dot with the keyboard releases it from the name", async 
   expect(owned).not.toContain(row * 52 + col);
   expect(owned.length).toBeGreaterThan(0);
 });
+
+async function dropTextCells(page) {
+  await page.evaluate((key) => {
+    const data = JSON.parse(localStorage.getItem(key));
+    delete data.textCells;
+    localStorage.setItem(key, JSON.stringify(data));
+  }, STORAGE_KEY);
+}
+
+test("editing a name from an older save replaces the saved letters", async ({ page }) => {
+  await openApp(page);
+  const input = page.locator("#text-input");
+  await input.fill("A");
+  await input.press("Enter");
+  const onlyA = await emojiCells(page);
+  await input.fill("Al");
+  await input.press("Enter");
+
+  // Saves made before this change have no textCells.
+  await dropTextCells(page);
+  await page.reload();
+  await page.locator("#text-input").fill("A");
+  await page.locator("#text-input").press("Enter");
+  expect((await emojiCells(page)).sort()).toEqual(onlyA.sort());
+});
+
+test("an older save keeps drawings that no longer match its text", async ({ page }, testInfo) => {
+  await openApp(page);
+  await press(page.locator('.shape-btn[data-shape="heart"]'), testInfo);
+  const heart = await emojiCells(page);
+
+  await page.evaluate((key) => {
+    const data = JSON.parse(localStorage.getItem(key));
+    data.text = "Al";
+    localStorage.setItem(key, JSON.stringify(data));
+  }, STORAGE_KEY);
+  await dropTextCells(page);
+  await page.reload();
+  await page.locator("#text-input").fill("B");
+  await page.locator("#text-input").press("Enter");
+  const after = await emojiCells(page);
+  for (const key of heart) expect(after).toContain(key);
+});
+
+test("undoing a shared link restores an older save's name as editable", async ({ page }) => {
+  await openApp(page);
+  const input = page.locator("#text-input");
+  await input.fill("A");
+  await input.press("Enter");
+  const onlyA = await emojiCells(page);
+  await input.fill("Al");
+  await input.press("Enter");
+  await dropTextCells(page);
+
+  await page.goto("/?v=1&p=w&g=166.i197.");
+  await page.reload();
+  await page.locator("#undo").click();
+  await expect(page.locator("#text-input")).toHaveValue("Al");
+  await page.locator("#text-input").fill("A");
+  await page.locator("#text-input").press("Enter");
+  expect((await emojiCells(page)).sort()).toEqual(onlyA.sort());
+});
