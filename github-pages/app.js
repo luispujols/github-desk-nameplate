@@ -249,7 +249,9 @@ function createNameplate({
           "aria-label",
           `Row ${row + 1}, column ${column + 1}`
         );
-        cell.addEventListener("click", () => onCellClick?.(row, column, cell));
+        cell.addEventListener("click", (event) =>
+          onCellClick?.(row, column, cell, event)
+        );
       } else {
         cell.setAttribute("aria-hidden", "true");
       }
@@ -293,6 +295,8 @@ const state = {
   drawMode: false,
   paintBucket: false,
   contributionMode: false,
+  selectMode: false,
+  textRange: null,
 };
 
 // DOM references
@@ -305,6 +309,8 @@ const el = {
   drawMode: document.getElementById("draw-mode"),
   paintBucket: document.getElementById("paint-bucket"),
   contributionSwatch: null,
+  selectMode: document.getElementById("select-mode"),
+  selectionStatus: document.getElementById("selection-status"),
   plateTheme: document.getElementById("plate-theme"),
   shareDesign: document.getElementById("share-design"),
   shareStatus: document.getElementById("share-status"),
@@ -329,6 +335,10 @@ const el = {
 const cellEls = []; // cellEls[r][c] -> button element
 const undoStack = [];
 const redoStack = [];
+let selectedGroups = [];
+let lastSelectionTap = null;
+let selectionBlockedFeedback = false;
+let selectionBlockedTimer = null;
 let finishPaintingStroke = () => {};
 let sharedUndoReady = false;
 
@@ -337,19 +347,32 @@ function setDrawMode(enabled) {
   state.drawMode = enabled && isMobileZoomMode();
   if (state.drawMode) {
     state.paintBucket = false;
+    state.selectMode = false;
     el.paintBucket?.setAttribute("aria-pressed", "false");
     if (state.contributionMode) {
       state.contributionMode = false;
       updatePaletteSelection();
       save();
     }
+    el.selectMode?.setAttribute("aria-pressed", "false");
+    el.stage.classList.remove("is-select-mode");
+    showSelectModeTip(false);
+    clearSelection();
   }
   el.drawMode?.setAttribute("aria-pressed", String(state.drawMode));
   el.stage.classList.toggle("is-draw-mode", state.drawMode);
+  updateSelectionDisplay();
 }
 
 function setPaintBucket(enabled) {
   setDrawMode(false);
+  if (enabled) {
+    state.selectMode = false;
+    el.selectMode?.setAttribute("aria-pressed", "false");
+    el.stage.classList.remove("is-select-mode");
+    showSelectModeTip(false);
+    clearSelection();
+  }
   state.paintBucket = enabled;
   el.paintBucket?.setAttribute("aria-pressed", String(enabled));
   if (!enabled && state.contributionMode) {
@@ -357,11 +380,13 @@ function setPaintBucket(enabled) {
     updatePaletteSelection();
     save();
   }
+  updateSelectionDisplay();
 }
 
 function setContributionMode(enabled) {
   state.contributionMode = enabled;
   if (enabled) {
+    setSelectMode(false);
     setDrawMode(false);
     state.paintBucket = true;
     el.paintBucket?.setAttribute("aria-pressed", "true");
@@ -388,6 +413,43 @@ function updatePaletteSelection() {
   });
 }
 
+function setSelectMode(enabled) {
+  finishPaintingStroke();
+  state.selectMode = enabled;
+  if (enabled) {
+    state.drawMode = false;
+    state.paintBucket = false;
+    if (state.contributionMode) {
+      state.contributionMode = false;
+      updatePaletteSelection();
+      save();
+    }
+    el.drawMode?.setAttribute("aria-pressed", "false");
+    el.paintBucket?.setAttribute("aria-pressed", "false");
+    el.stage.classList.remove("is-draw-mode");
+    selectedGroups = [];
+    lastSelectionTap = null;
+  } else {
+    clearSelection();
+  }
+  el.selectMode?.setAttribute("aria-pressed", String(enabled));
+  el.stage.classList.toggle("is-select-mode", enabled);
+  if (!enabled) showSelectModeTip(false);
+  updateSelectionDisplay();
+}
+
+let selectModeTipTimer = null;
+function showSelectModeTip(visible) {
+  clearTimeout(selectModeTipTimer);
+  el.selectMode?.classList.toggle("show-tip", visible);
+  if (visible) {
+    selectModeTipTimer = setTimeout(
+      () => el.selectMode?.classList.remove("show-tip"),
+      1800
+    );
+  }
+}
+
 /* --------------------------------------------------------------------- */
 /* Build UI                                                              */
 /* --------------------------------------------------------------------- */
@@ -399,8 +461,8 @@ function buildGrid() {
     plateColor: state.plateColor,
     logoColor: state.logoColor,
     interactive: true,
-    onCellClick(row, column, cell) {
-      activateCell(row, column);
+    onCellClick(row, column, cell, event) {
+      activateCell(row, column, event);
       cell.blur();
     },
   });
@@ -500,9 +562,153 @@ function toggleCell(r, c, index) {
   recordHistory();
 }
 
-function activateCell(row, col) {
+function activateCell(row, col, event) {
+  if (state.selectMode) {
+    selectGroupAt(row, col, event);
+    return;
+  }
   if (state.paintBucket) fillConnectedCells(row, col);
   else toggleCell(row, col, state.active);
+}
+
+function columnGroups(grid = state.grid) {
+  const groups = [];
+  let start = null;
+  for (let col = 0; col <= cols; col++) {
+    const occupied =
+      col < cols && grid.some((row) => row[col] !== null);
+    if (occupied && start === null) start = col;
+    if (!occupied && start !== null) {
+      groups.push({ start, end: col - 1 });
+      start = null;
+    }
+  }
+  return groups;
+}
+
+function isGroupSelected(group) {
+  return selectedGroups.some(
+    (selected) => selected.start === group.start && selected.end === group.end
+  );
+}
+
+function updateSelectionDisplay() {
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const cell = cellEls[row][col];
+      const value = state.grid[row][col];
+      const selected =
+        value !== null &&
+        selectedGroups.some(
+          (group) => col >= group.start && col <= group.end
+        );
+      cell.classList.toggle("selected", selected);
+      if (state.selectMode && value !== null) {
+        cell.setAttribute("aria-pressed", String(selected));
+      } else {
+        cell.removeAttribute("aria-pressed");
+      }
+      cell.setAttribute(
+        "aria-label",
+        state.selectMode
+          ? `Row ${row + 1}, column ${col + 1}, ${
+              value === null ? "empty" : `${colors[value].label} dot`
+            }${selected ? ", selected" : ""}`
+          : `Row ${row + 1}, column ${col + 1}`
+      );
+    }
+  }
+  updateArrangementButtons();
+}
+
+function updateArrangementButtons() {
+  const selected = state.selectMode && selectedGroups.length > 0;
+  for (const [button, direction] of [
+    [el.shiftLeft, "left"],
+    [el.shiftRight, "right"],
+  ]) {
+    const action = selected ? "Move selection" : "Shift all dots";
+    button.setAttribute(
+      "aria-label",
+      `${action} ${direction} one column`
+    );
+    button.title = `${action} ${direction}`;
+  }
+}
+
+function setSelectionStatus(message) {
+  if (el.selectionStatus) el.selectionStatus.textContent = message;
+}
+
+function clearSelection({ announce = false } = {}) {
+  if (!selectedGroups.length) return;
+  selectedGroups = [];
+  lastSelectionTap = null;
+  updateSelectionDisplay();
+  if (announce) setSelectionStatus("Selection cleared.");
+}
+
+function selectWholeText() {
+  const range = state.textRange;
+  if (!range) return false;
+  selectedGroups = columnGroups().filter(
+    (group) => group.start >= range.start && group.end <= range.end
+  );
+  lastSelectionTap = null;
+  updateSelectionDisplay();
+  setSelectionStatus(
+    selectedGroups.length
+      ? `Selected the whole name, ${selectedGroups.length} dot groups.`
+      : "No filled dots in the name to select."
+  );
+  return true;
+}
+
+function selectGroupAt(row, col, event) {
+  if (state.grid[row][col] === null) {
+    clearSelection({ announce: true });
+    return;
+  }
+  const group = columnGroups().find(
+    (candidate) => col >= candidate.start && col <= candidate.end
+  );
+  if (!group) return;
+
+  const now = Date.now();
+  const sameRecentTap =
+    lastSelectionTap &&
+    lastSelectionTap.start === group.start &&
+    lastSelectionTap.end === group.end &&
+    now - lastSelectionTap.time <= 350;
+  const doubleTap =
+    event?.detail >= 2 || (event?.detail === 1 && sameRecentTap);
+  if (
+    doubleTap &&
+    state.textRange &&
+    col >= state.textRange.start &&
+    col <= state.textRange.end
+  ) {
+    selectWholeText();
+    return;
+  }
+
+  if (isGroupSelected(group)) {
+    selectedGroups = selectedGroups.filter(
+      (selected) =>
+        selected.start !== group.start || selected.end !== group.end
+    );
+  } else {
+    selectedGroups = [...selectedGroups, group].sort(
+      (a, b) => a.start - b.start
+    );
+  }
+  lastSelectionTap = { ...group, time: now };
+  updateSelectionDisplay();
+  setSelectionStatus(
+    selectedGroups.length
+      ? `Selected ${selectedGroups.length} dot group${selectedGroups.length === 1 ? "" : "s"}.`
+      : "Selection cleared."
+  );
 }
 
 function fillConnectedCells(row, col) {
@@ -553,6 +759,7 @@ function fillConnectedCells(row, col) {
 function setCellValue(r, c, value) {
   if (state.grid[r][c] === value) return false;
   state.grid[r][c] = value;
+  state.textRange = null;
   state.lastModified = { row: r, col: c };
   state.arrowStart = null; // a fresh edit resets the arrow-nav start point
   paintCell(r, c);
@@ -572,6 +779,20 @@ function gridCellFromPoint(clientX, clientY) {
   const row = Math.max(0, Math.min(rows - 1, Math.round((y - cell / 2) / step)));
   const col = Math.max(0, Math.min(cols - 1, Math.round((x - cell / 2) / step)));
   return { row, col };
+}
+
+function columnFromPoint(clientX) {
+  const rect = el.grid.getBoundingClientRect();
+  const styles = getComputedStyle(el.grid);
+  const cell = parseFloat(styles.getPropertyValue("--nameplate-cell"));
+  const gap = parseFloat(styles.getPropertyValue("--nameplate-gap"));
+  return Math.max(
+    0,
+    Math.min(
+      cols - 1,
+      Math.round((clientX - rect.left - cell / 2) / (cell + gap))
+    )
+  );
 }
 
 function cellsBetween(from, to) {
@@ -602,6 +823,7 @@ function cellsBetween(from, to) {
 
 function enablePointerPainting() {
   let drag = null;
+  let selectionDrag = null;
   let suppressClick = false;
   let bucketGesture = null;
 
@@ -621,6 +843,32 @@ function enablePointerPainting() {
     if (!bucketGesture) return;
     const finished = bucketGesture;
     bucketGesture = null;
+    if (finished.captureTarget.hasPointerCapture(finished.pointerId)) {
+      finished.captureTarget.releasePointerCapture(finished.pointerId);
+    }
+  }
+
+  function finishSelectionDrag(event) {
+    if (
+      !selectionDrag ||
+      (event && event.pointerId !== selectionDrag.pointerId)
+    ) {
+      return;
+    }
+    const finished = selectionDrag;
+    selectionDrag = null;
+    if (finished.didDrag) {
+      suppressClick = true;
+      if (finished.changed) {
+        save();
+        recordHistory();
+      }
+      if (!finished.touch) {
+        setTimeout(() => {
+          suppressClick = false;
+        }, 0);
+      }
+    }
     if (finished.captureTarget.hasPointerCapture(finished.pointerId)) {
       finished.captureTarget.releasePointerCapture(finished.pointerId);
     }
@@ -664,12 +912,30 @@ function enablePointerPainting() {
   }
   finishPaintingStroke = () => {
     finishDrag();
+    finishSelectionDrag();
     finishBucketGesture();
   };
 
   el.grid.addEventListener("pointerdown", (event) => {
-    if (drag) return;
+    if (drag || selectionDrag) return;
     suppressClick = false;
+    if (state.selectMode) {
+      if (event.button !== 0 || !event.isPrimary) return;
+      const cell = event.target.closest(".nameplate-cell");
+      if (!cell?.classList.contains("selected")) return;
+      selectionDrag = {
+        pointerId: event.pointerId,
+        touch: event.pointerType === "touch",
+        startX: event.clientX,
+        startY: event.clientY,
+        lastColumn: columnFromPoint(event.clientX),
+        captureTarget: event.target,
+        didDrag: false,
+        changed: false,
+      };
+      selectionDrag.captureTarget.setPointerCapture(event.pointerId);
+      return;
+    }
     if (state.paintBucket) {
       if (event.button !== 0 || !event.isPrimary) return;
       const captureTarget = event.target;
@@ -715,6 +981,32 @@ function enablePointerPainting() {
 
   el.grid.addEventListener("pointermove", (event) => {
     trackBucketGesture(event);
+    if (
+      selectionDrag &&
+      event.pointerId === selectionDrag.pointerId
+    ) {
+      const current = selectionDrag;
+      if (
+        !current.didDrag &&
+        Math.hypot(event.clientX - current.startX, event.clientY - current.startY) < 8
+      ) {
+        return;
+      }
+      current.didDrag = true;
+      suppressClick = true;
+      event.preventDefault();
+      const stageRect = el.stage.getBoundingClientRect();
+      if (event.clientX < stageRect.left + 40) el.stage.scrollBy(-14, 0);
+      else if (event.clientX > stageRect.right - 40) el.stage.scrollBy(14, 0);
+      const targetColumn = columnFromPoint(event.clientX);
+      const direction = Math.sign(targetColumn - current.lastColumn);
+      for (let step = 0; step < Math.abs(targetColumn - current.lastColumn); step++) {
+        if (!moveSelection(direction, { record: false })) break;
+        current.lastColumn += direction;
+        current.changed = true;
+      }
+      return;
+    }
     if (!drag || event.pointerId !== drag.pointerId) return;
     if (!drag.touch && !(event.buttons & 1)) {
       finishDrag(event);
@@ -726,6 +1018,10 @@ function enablePointerPainting() {
 
   el.grid.addEventListener("pointerup", (event) => {
     trackBucketGesture(event);
+    if (event.pointerId === selectionDrag?.pointerId) {
+      finishSelectionDrag(event);
+      return;
+    }
     if (event.pointerId === bucketGesture?.pointerId) finishBucketGesture();
     if (!drag || event.pointerId !== drag.pointerId) return;
     if (drag.touch) event.preventDefault();
@@ -733,6 +1029,7 @@ function enablePointerPainting() {
     finishDrag(event);
   });
   el.grid.addEventListener("pointercancel", (event) => {
+    finishSelectionDrag(event);
     if (event.pointerId === bucketGesture?.pointerId) {
       suppressClick = true;
       finishBucketGesture();
@@ -740,6 +1037,7 @@ function enablePointerPainting() {
     finishDrag(event);
   });
   el.grid.addEventListener("lostpointercapture", (event) => {
+    finishSelectionDrag(event);
     if (event.pointerId === bucketGesture?.pointerId) {
       suppressClick = true;
       bucketGesture = null;
@@ -775,6 +1073,24 @@ function paintCell(r, c) {
   btn.classList.toggle(
     "highlight",
     !!state.highlight && state.highlight.row === r && state.highlight.col === c
+  );
+  const selected =
+    v !== null &&
+    state.selectMode &&
+    selectedGroups.some((group) => c >= group.start && c <= group.end);
+  btn.classList.toggle("selected", selected);
+  if (state.selectMode && v !== null) {
+    btn.setAttribute("aria-pressed", String(selected));
+  } else {
+    btn.removeAttribute("aria-pressed");
+  }
+  btn.setAttribute(
+    "aria-label",
+    state.selectMode
+      ? `Row ${r + 1}, column ${c + 1}, ${
+          v === null ? "empty" : `${colors[v].label} dot`
+        }${selected ? ", selected" : ""}`
+      : `Row ${r + 1}, column ${c + 1}`
   );
 }
 
@@ -1089,6 +1405,23 @@ function onKeyDown(e) {
   };
   if (moves[e.key]) {
     e.preventDefault();
+    if (
+      state.selectMode &&
+      selectedGroups.length &&
+      e.shiftKey &&
+      (e.key === "ArrowLeft" || e.key === "ArrowRight")
+    ) {
+      moveHighlight(0, moves[e.key][1]);
+      return;
+    }
+    if (
+      state.selectMode &&
+      selectedGroups.length &&
+      (e.key === "ArrowLeft" || e.key === "ArrowRight")
+    ) {
+      moveSelection(e.key === "ArrowLeft" ? -1 : 1);
+      return;
+    }
     moveHighlight(moves[e.key][0], moves[e.key][1]);
     return;
   }
@@ -1104,6 +1437,7 @@ function onKeyDown(e) {
   // Escape hides the arrow-navigation highlight; arrowStart already holds its
   // location so the next arrow press resumes from there.
   if (e.key === "Escape") {
+    clearSelection({ announce: true });
     clearHighlight();
     return;
   }
@@ -1114,15 +1448,20 @@ function onKeyDown(e) {
     if (state.highlight) {
       e.preventDefault();
       const { row, col } = state.highlight;
-      activateCell(row, col);
+      activateCell(row, col, e);
     }
     return;
   }
 
   if ((e.key === "Backspace" || e.key === "Delete") && state.highlight) {
+    if (state.selectMode) {
+      e.preventDefault();
+      return;
+    }
     e.preventDefault();
     const { row, col } = state.highlight;
     state.grid[row][col] = null;
+    state.textRange = null;
     state.lastModified = { row, col };
     paintCell(row, col);
     updateCounts();
@@ -1132,6 +1471,10 @@ function onKeyDown(e) {
   }
 
   const idx = colors.findIndex((c) => c.key === e.key.toLowerCase());
+  if (state.selectMode && idx !== -1) {
+    e.preventDefault();
+    return;
+  }
   if (idx !== -1 && state.highlight) {
     e.preventDefault();
     setActive(idx);
@@ -1172,6 +1515,7 @@ function decodeGrid(g, colorCount = colors.length) {
 }
 
 function applyGridString(g) {
+  state.textRange = null;
   const decoded = decodeGrid(g);
   if (!decoded) return;
   let k = 0;
@@ -1248,6 +1592,7 @@ function loadSharedDesign() {
         plate: state.plateColor,
         logo: state.logoColor,
         text: state.textValue,
+        textRange: state.textRange,
       });
     previousUndoSnapshot = localStorage.getItem(SHARED_UNDO_KEY);
     localStorage.setItem(SHARED_UNDO_KEY, savedDesign);
@@ -1268,6 +1613,7 @@ function loadSharedDesign() {
     logo: logoColor,
     text: "",
     contributionMode: false,
+    textRange: null,
   })) {
     console.error("Could not save the shared design.");
     try {
@@ -1294,6 +1640,7 @@ function loadSharedDesign() {
   state.logoColor = logoColor;
   state.textValue = "";
   state.contributionMode = false;
+  state.textRange = null;
 
   for (const key of ["v", "p", "g"]) params.delete(key);
   const query = params.toString();
@@ -1383,6 +1730,7 @@ function save(overrides = {}) {
         plate: state.plateColor,
         logo: state.logoColor,
         text: state.textValue,
+        textRange: state.textRange,
         textSize: state.textSize,
         textAlign: state.textAlign,
         zooms: state.zooms,
@@ -1411,6 +1759,22 @@ function load() {
   if (typeof data.plate === "string") state.plateColor = data.plate;
   if (typeof data.logo === "string") state.logoColor = data.logo;
   if (typeof data.text === "string") state.textValue = data.text;
+  const textRange = data.textRange;
+  if (
+    typeof state.textValue === "string" &&
+    state.textValue.length > 0 &&
+    Number.isInteger(textRange?.start) &&
+    Number.isInteger(textRange?.end) &&
+    textRange.start >= 0 &&
+    textRange.end < cols &&
+    textRange.start <= textRange.end &&
+    columnGroups().some(
+      (group) =>
+        group.start >= textRange.start && group.end <= textRange.end
+    )
+  ) {
+    state.textRange = { start: textRange.start, end: textRange.end };
+  }
   if (data.zooms && typeof data.zooms === "object") {
     state.zooms.portrait = validZoom(
       data.zooms.portrait,
@@ -1439,6 +1803,7 @@ function captureHistoryState() {
     plateColor: state.plateColor,
     logoColor: state.logoColor,
     textValue: state.textValue,
+    textRange: state.textRange ? { ...state.textRange } : null,
   };
 }
 
@@ -1474,10 +1839,12 @@ function restoreHistoryState(snapshot) {
   state.plateColor = snapshot.plateColor;
   state.logoColor = snapshot.logoColor;
   state.textValue = snapshot.textValue;
+  state.textRange = snapshot.textRange ? { ...snapshot.textRange } : null;
   el.textInput.value = state.textValue;
   state.highlight = null;
   state.lastModified = null;
   state.arrowStart = null;
+  clearSelection();
   buildPalette();
   applyColors();
   repaintAll();
@@ -1513,6 +1880,8 @@ function clearAll() {
   }
   if (!confirm("Clear all dots?")) return;
   resetZoomHint();
+  clearSelection();
+  state.textRange = null;
   state.grid = Array.from({ length: rows }, () => Array(cols).fill(null));
   state.lastModified = null;
   state.arrowStart = null;
@@ -1537,10 +1906,141 @@ function shiftColumns(delta) {
   state.highlight = shiftPos(state.highlight);
   state.lastModified = shiftPos(state.lastModified);
   state.arrowStart = shiftPos(state.arrowStart);
+  state.textRange = null;
   repaintAll();
   updateCounts();
   save();
   recordHistory();
+}
+
+function blockSelectionMove() {
+  if (!selectionBlockedFeedback) {
+    selectionBlockedFeedback = true;
+    setSelectionStatus(
+      "Cannot move the selection. The plate edge or another group blocks it."
+    );
+    el.stage.classList.remove("selection-blocked");
+    void el.stage.offsetWidth;
+    el.stage.classList.add("selection-blocked");
+    clearTimeout(selectionBlockedTimer);
+    selectionBlockedTimer = setTimeout(() => {
+      selectionBlockedFeedback = false;
+      el.stage.classList.remove("selection-blocked");
+    }, 220);
+  }
+  return false;
+}
+
+function moveSelection(delta, { record = true } = {}) {
+  if (!selectedGroups.length || !delta) return false;
+  const groups = columnGroups();
+  const movingGroups = groups.filter((group) => isGroupSelected(group));
+  if (movingGroups.length !== selectedGroups.length) {
+    clearSelection();
+    return false;
+  }
+  const selectedColumns = new Set();
+  for (const group of movingGroups) {
+    for (let col = group.start; col <= group.end; col++) selectedColumns.add(col);
+  }
+  const movedGroups = movingGroups.map((group) => ({
+    start: group.start + delta,
+    end: group.end + delta,
+  }));
+  if (
+    movedGroups.some((group) => group.start < 0 || group.end >= cols)
+  ) {
+    return blockSelectionMove();
+  }
+  const stationaryGroups = groups.filter((group) => !isGroupSelected(group));
+  for (const moving of movedGroups) {
+    for (const stationary of stationaryGroups) {
+      if (
+        moving.end + 1 >= stationary.start &&
+        stationary.end + 1 >= moving.start
+      ) {
+        return blockSelectionMove();
+      }
+    }
+  }
+  for (const col of selectedColumns) {
+    const target = col + delta;
+    for (let row = 0; row < rows; row++) {
+      if (state.grid[row][target] !== null && !selectedColumns.has(target)) {
+        return blockSelectionMove();
+      }
+    }
+  }
+
+  const next = state.grid.map((row) => [...row]);
+  for (const col of selectedColumns) {
+    for (let row = 0; row < rows; row++) next[row][col] = null;
+  }
+  for (const col of selectedColumns) {
+    for (let row = 0; row < rows; row++) {
+      const value = state.grid[row][col];
+      if (value !== null) next[row][col + delta] = value;
+    }
+  }
+  const shiftPosition = (position) =>
+    position && selectedColumns.has(position.col)
+      ? { ...position, col: position.col + delta }
+      : position;
+  const textGroups = state.textRange
+    ? groups.filter(
+        (group) =>
+          group.start >= state.textRange.start &&
+          group.end <= state.textRange.end
+      )
+    : [];
+  const movesWholeText =
+    textGroups.length > 0 &&
+    textGroups.length === movingGroups.length &&
+    movingGroups.every(
+      (group) =>
+        group.start >= state.textRange.start &&
+        group.end <= state.textRange.end
+    );
+  state.grid = next;
+  state.highlight = shiftPosition(state.highlight);
+  state.lastModified = shiftPosition(state.lastModified);
+  state.arrowStart = shiftPosition(state.arrowStart);
+  state.textRange = movesWholeText
+    ? {
+        start: state.textRange.start + delta,
+        end: state.textRange.end + delta,
+      }
+    : null;
+  selectedGroups = movedGroups;
+  selectionBlockedFeedback = false;
+  clearTimeout(selectionBlockedTimer);
+  el.stage.classList.remove("selection-blocked");
+  repaintAll();
+  updateCounts();
+  if (record) {
+    for (let row = 0; row < rows; row++) {
+      let col = selectedGroups[0].start;
+      while (
+        col <= selectedGroups[0].end &&
+        state.grid[row][col] === null
+      ) {
+        col++;
+      }
+      if (col <= selectedGroups[0].end) {
+        cellEls[row][col].scrollIntoView({
+          block: "nearest",
+          inline: "nearest",
+        });
+        break;
+      }
+    }
+    save();
+    recordHistory();
+    setSelectionStatus(
+      `Moved selection ${delta < 0 ? "left" : "right"} one column.`
+    );
+  }
+  return true;
 }
 
 function addShape(shapeName) {
@@ -1564,6 +2064,8 @@ function addShape(shapeName) {
     return;
   }
 
+  clearSelection();
+  state.textRange = null;
   const palette = new Map(colors.map((color, index) => [color.key, index]));
   const pattern = shape.map((row) =>
     [...row].map((cell) => {
@@ -1601,6 +2103,8 @@ function applyText(raw) {
   const word = String(raw == null ? "" : raw);
   if (!word) return; // nothing typed — leave the current design alone
 
+  clearSelection();
+  state.textRange = null;
   // Writing a word replaces the current dots so the result is predictable.
   state.grid = Array.from({ length: rows }, () => Array(cols).fill(null));
 
@@ -1627,6 +2131,10 @@ function applyText(raw) {
       visibleStart = Math.floor((cols - visibleWidth) / 2);
     else if (state.textAlign === "right") visibleStart = cols - visibleWidth;
     const offset = visibleStart - first;
+    state.textRange = {
+      start: visibleStart,
+      end: visibleStart + visibleWidth - 1,
+    };
 
     for (let tc = 0; tc < textColumns.length; tc++) {
       const col = textColumns[tc];
@@ -1699,10 +2207,15 @@ function init() {
   else setPaintBucket(false);
   recordHistory();
   setDrawMode(false);
+  setSelectMode(false);
   el.drawMode?.addEventListener("click", () => setDrawMode(!state.drawMode));
   el.paintBucket?.addEventListener("click", () =>
     setPaintBucket(!state.paintBucket)
   );
+  el.selectMode?.addEventListener("click", () => {
+    setSelectMode(!state.selectMode);
+    showSelectModeTip(state.selectMode);
+  });
 
   el.plateTheme.addEventListener("click", () => {
     const whitePlate = luminance(state.plateColor) < 0.3;
@@ -1714,8 +2227,14 @@ function init() {
   });
   el.shareDesign.addEventListener("click", shareDesign);
   el.clearAll.addEventListener("click", clearAll);
-  el.shiftLeft.addEventListener("click", () => shiftColumns(-1));
-  el.shiftRight.addEventListener("click", () => shiftColumns(1));
+  el.shiftLeft.addEventListener("click", () => {
+    if (state.selectMode && selectedGroups.length) moveSelection(-1);
+    else shiftColumns(-1);
+  });
+  el.shiftRight.addEventListener("click", () => {
+    if (state.selectMode && selectedGroups.length) moveSelection(1);
+    else shiftColumns(1);
+  });
   el.undo.addEventListener("click", undo);
   el.redo.addEventListener("click", redo);
   el.zoomIn.addEventListener("click", () => setZoom(state.zoom + ZOOM_STEP));

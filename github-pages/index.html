@@ -151,7 +151,7 @@
       <section class="toolbar" aria-label="Design settings">
         <div
           class="toolbar-group toolbar-colors"
-          aria-label="Dot colors and shift controls"
+          aria-label="Dot colors, selection, and arrangement"
         >
           <button
             type="button"
@@ -161,6 +161,21 @@
             title="Shift all dots left"
           >
             ◀
+          </button>
+          <button
+            type="button"
+            id="select-mode"
+            class="btn btn-ghost btn-arrange select-mode-btn"
+            aria-label="Select groups of dots"
+            aria-pressed="false"
+            aria-controls="stage"
+            title="Move elements"
+            data-tip="Move elements"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4" />
+              <path d="M9 9h6v6H9z" />
+            </svg>
           </button>
           <div class="palette" id="palette" aria-label="Dot colors"></div>
           <button
@@ -290,6 +305,12 @@
               <path d="M22 20a2 2 0 1 1-4 0c0-1.6 1.7-2.4 2-4 .3 1.6 2 2.4 2 4Z" />
             </svg>
           </button>
+          <span
+            class="sr-only"
+            id="selection-status"
+            aria-live="polite"
+            aria-atomic="true"
+          ></span>
           <button
             type="button"
             class="shape-btn"

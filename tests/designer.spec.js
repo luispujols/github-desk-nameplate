@@ -130,6 +130,7 @@ test("buttons are large enough to tap", async ({ page }) => {
     "#theme-toggle",
     "#shift-left",
     "#shift-right",
+    "#select-mode",
     "#undo",
     "#redo",
     "#paint-bucket",
