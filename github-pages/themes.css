@@ -162,7 +162,7 @@ html[data-bench] :is(.size-btn + .size-btn, .align-btn + .align-btn) {
   border-left-color: var(--tool-border);
 }
 
-html[data-bench] :is(.size-btn, .align-btn, .draw-mode-btn)[aria-pressed="true"] {
+html[data-bench] :is(.size-btn, .align-btn, .draw-mode-btn, .select-mode-btn)[aria-pressed="true"] {
   background: var(--tool-active-bg);
   border-color: var(--tool-active-bg);
   color: var(--tool-active-text);
@@ -226,6 +226,13 @@ html[data-bench] .history-btn:not(:disabled):hover {
 
 html[data-bench] .paint-bucket-btn[aria-pressed="true"],
 html[data-bench] .paint-bucket-btn[aria-pressed="true"]:hover {
+  background: var(--tool-active-bg);
+  border-color: var(--tool-active-bg);
+  color: var(--tool-active-text);
+}
+
+html[data-bench] .select-mode-btn[aria-pressed="true"],
+html[data-bench] .select-mode-btn[aria-pressed="true"]:hover {
   background: var(--tool-active-bg);
   border-color: var(--tool-active-bg);
   color: var(--tool-active-text);

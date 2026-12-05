@@ -47,6 +47,27 @@ shortcut selects that color and fills the group. Use Tab and Shift+Tab to move
 between controls. Turning on Draw mode turns the bucket off, and turning on
 the bucket turns Draw mode off.
 
+## Select and move dot groups
+
+Turn on **Select** beside the left and right arrangement buttons. Its tooltip
+reads "Move elements", and turning it on with a tap shows that text for about
+2 seconds. Tap a filled
+dot to select its connected run of occupied columns. Tap other groups to add
+them, or tap a selected group to remove it. Empty cells cannot be selected;
+tapping an empty cell clears the selection. Double-tap a dot in a typed name
+to select the whole name. Selection clears after a manual edit or when you
+leave Select mode. Turning on Draw mode, Paint bucket, or Contribution greens
+exits Select mode.
+
+Use the arrow buttons or Left and Right keys to move selected groups one column.
+Drag a selected dot to move the selection several columns. Moves stop at the
+plate edge and leave at least one empty column between groups. If no group is
+selected, the arrow buttons keep shifting the whole design as before. Undo
+reverses each button or key move, or a full drag, as one action.
+With a group selected, hold Shift and press Left or Right to move the highlight
+one column at a time. Press Enter or Space on a filled dot to add or remove its
+group.
+
 ## Themes
 
 Select **Theme** in the header to change the background. Cutting mat with
