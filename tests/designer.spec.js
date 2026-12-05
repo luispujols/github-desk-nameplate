@@ -136,9 +136,9 @@ test("Reset clears text with the dots and preserves both when canceled", async (
 });
 
 test("Reset clears pending text on an empty board without confirming", async ({ page }, testInfo) => {
+  await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
   await openApp(page);
-  await page.clock.install();
-  await page.clock.pauseAt(new Date());
+  await page.clock.pauseAt(new Date("2026-01-01T01:00:00Z"));
   await stubConfirm(page, true);
   await page.locator("#text-input").fill("@octocat");
   await expect(page.locator(".nameplate-cell.filled")).toHaveCount(0);
@@ -148,6 +148,11 @@ test("Reset clears pending text on an empty board without confirming", async ({ 
   await page.clock.runFor(400);
   await expect(page.locator(".nameplate-cell.filled")).toHaveCount(0);
   expect(await page.evaluate(() => window.confirmCalls)).toBe(0);
+
+  await press(page.locator("#undo"), testInfo);
+  await expect(page.locator("#text-input")).toHaveValue("@octocat");
+  await press(page.locator("#redo"), testInfo);
+  await expect(page.locator("#text-input")).toHaveValue("");
 
   await page.reload();
   await expect(page.locator("#text-input")).toHaveValue("");

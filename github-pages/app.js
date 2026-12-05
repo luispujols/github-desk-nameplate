@@ -1512,6 +1512,8 @@ function clearAll() {
   const hasDots = state.grid.some((row) => row.some((value) => value !== null));
   if (hasDots && !confirm("Clear all dots?")) return;
   clearTimeout(textDebounce);
+  // Typed text may not be in history yet; record it so Undo can restore it.
+  recordHistory();
   state.textValue = "";
   el.textInput.value = "";
   resetZoomHint();
