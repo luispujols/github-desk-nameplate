@@ -29,6 +29,14 @@ not edited the shared design.
 If the browser cannot save the backup, the editor keeps the current design.
 Check browser storage and reload the link to try again.
 
+## Add text
+
+Type in the **Add text** field to write a word in the selected color. The word
+starts one blank column after the rightmost dot already on the plate, so emoji,
+shapes, and drawings stay in place. Editing the word replaces only its own
+letters. Alignment buttons position the word within the free space after the
+existing dots. Letters that do not fit are left off.
+
 ## Paint bucket
 
 Turn on **Paint bucket** (next to Undo and Redo), pick a color, then click a
