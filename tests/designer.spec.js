@@ -117,6 +117,17 @@ test("Reset clears text with the dots and preserves both when canceled", async (
   await press(page.locator("#clear-all"), testInfo);
   await expect(input).toHaveValue("@octocat");
   await expect(dots).toHaveCount(count);
+  expect(await page.evaluate(() => window.confirmMessages.at(-1))).toBe(
+    "Clear all dots and the text you entered?",
+  );
+  await expect(page.locator("#clear-all")).toHaveAttribute(
+    "aria-label",
+    "Reset: clear all dots and text",
+  );
+  await expect(page.locator("#clear-all")).toHaveAttribute(
+    "title",
+    "Clear all dots and text",
+  );
 
   await stubConfirm(page, true);
   await press(page.locator("#clear-all"), testInfo);
